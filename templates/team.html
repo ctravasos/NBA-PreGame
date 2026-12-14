@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }} · NBA Pregame Stats{% endblock %}
+{% block page %}team{% endblock %}
+{% block body_attrs %}data-team="{{ team.id }}"{% endblock %}
+{% block content %}
+<h1 class="team-h"><img src="{{ team.logo }}" alt="" />{{ team.name }}</h1>
+{% include "_filters.html" %}
+<h2>Players</h2>
+<div class="table-wrap"><table class="stats" id="players-team"></table></div>
+<h2>Tip-off</h2>
+<div class="tip-cards" id="tip-cards"></div>
+<div class="table-wrap"><table class="stats" id="jumpers-table"></table></div>
+{% endblock %}

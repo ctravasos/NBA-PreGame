@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block page %}today{% endblock %}
+{% block content %}
+{% for d in days %}
+<section class="day" data-date="{{ d.date }}">
+  <h2>{{ d.label }}</h2>
+  {% if d.games %}
+  <div class="game-grid">
+    {% for g in d.games %}
+    <a class="game-tile" href="{{ base }}/games/{{ g.id }}/">
+      {% for side in ('away', 'home') %}
+      {% set t = g[side] %}
+      <div class="tile-team">
+        <img src="{{ t.logo }}" alt="" loading="lazy" />
+        <span class="abbr">{{ t.abbr }}</span>
+        <span class="rec">{{ t.record or '' }}</span>
+        {% if t.score and g.status != 'Scheduled' and ':' not in g.status %}<span class="score">{{ t.score }}</span>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="tile-status" data-utc="{{ g.date }}">{{ g.status }}</div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No games.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

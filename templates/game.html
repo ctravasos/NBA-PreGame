@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ g.away.abbr }} @ {{ g.home.abbr }} · NBA Pregame Stats{% endblock %}
+{% block page %}game{% endblock %}
+{% block body_attrs %}data-away="{{ g.away.id }}" data-home="{{ g.home.id }}" data-injuries='{{ g.injuries | tojson_attr }}'{% endblock %}
+{% block content %}
+<div class="matchup-head">
+  <div class="mh-team"><img src="{{ g.away.logo }}" alt="" /><div><div class="mh-name">{{ g.away.name }}</div><div class="muted">{{ g.away.record or '' }}</div></div></div>
+  <div class="mh-mid"><div class="mh-at">@</div><div class="muted" data-utc="{{ g.date }}">{{ g.status }}</div></div>
+  <div class="mh-team right"><div><div class="mh-name">{{ g.home.name }}</div><div class="muted">{{ g.home.record or '' }}</div></div><img src="{{ g.home.logo }}" alt="" /></div>
+</div>
+
+{% set opponent = true %}
+{% include "_filters.html" %}
+
+<h2>Tip-off</h2>
+<div class="tip-cards" id="tip-cards"></div>
+
+{% for side in ('away', 'home') %}
+{% set t = g[side] %}
+<h2 class="team-h"><img src="{{ t.logo }}" alt="" />{{ t.name }}</h2>
+<div class="table-wrap"><table class="stats" id="players-{{ side }}"></table></div>
+{% endfor %}
+
+{% if g.injuries %}
+<h2>Injuries</h2>
+<div class="injuries">
+  {% for side in ('away', 'home') %}
+  <div>
+    <h3>{{ g[side].abbr }}</h3>
+    <ul>
+    {% for pid, i in g.injuries.items() if i.team == g[side].id %}
+      <li><b>{{ i.name }}</b> <span class="badge {{ i.status | lower }}">{{ i.status }}</span> <span class="muted">{{ i.detail }}</span></li>
+    {% else %}
+      <li class="muted">None listed</li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
