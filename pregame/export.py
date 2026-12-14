@@ -6,7 +6,7 @@ attempts-vs-makes without the build making a page for each.
 
   players: [[espn_id, name, pos, headshot, team_id], ...]      rows below refer to these by index
   games:   [[espn_game_id, date, home_team_id, away_team_id], ...]
-  apps:    flat [game, player, team, starter, points] per player-game played
+  apps:    flat [game, player, team, starter, points, minutes] per player-game played
   shots:   flat [game, player, team, bucket, fga2, fgm2, fga3, fgm3] per player / game / bucket
            (bucket = the shooting team's possession of the game: 0 = 1st, 1 = 2nd-5th, 2 = 6th-10th, 3 = 11th+)
   firsts:  flat [game, team, first FGA, first FGM, first 3PA, first 3PM] (player index, -1 if none)
@@ -90,7 +90,7 @@ def season_json(season: int) -> dict:
     gfirst_rows = np.column_stack([gf.game_id.map(gi), gf.fa, gf.fm, gf.f3a, gf.f3m]).astype(int).ravel().tolist()
 
     a = apps[apps.game_id.isin(gi)]
-    app_rows = np.column_stack([a.game_id.map(gi), a.player_id.map(pidx), a.team_id, a.starter.astype(int), a.pts]
+    app_rows = np.column_stack([a.game_id.map(gi), a.player_id.map(pidx), a.team_id, a.starter.astype(int), a.pts, a["min"]]
                                ).astype(int).ravel().tolist()
 
     t = tips[tips.game_id.isin(gi)]

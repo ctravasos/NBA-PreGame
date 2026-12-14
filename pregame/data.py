@@ -3,7 +3,7 @@
   shots_{season}: every field-goal attempt: game, team, opponent, shooter, half, 2 or 3, made,
                   and which of the shooting team's possessions it came on (counted from the start
                   of the game and from the start of the half)
-  apps_{season}:  every player-game played, with points (games played, last-N windows, points per game)
+  apps_{season}:  every player-game played, with points and minutes (games played, last-N windows, PPG, MPG)
   tips_{season}:  the opening tip of every game: both jumpers and which team got the ball
 
 Possessions are counted from the play-by-play, not taken from ESPN's possession_number (that column
@@ -187,7 +187,8 @@ def extract_season(season: int) -> None:
     apps = pd.DataFrame({"game_id": played.game_id.astype(int), "date": played.game_date.astype(str).str[:10],
                          "team_id": played.team_id, "opp_id": played.opponent_team_id.astype(int),
                          "player_id": played.athlete_id, "starter": played.starter.fillna(False).astype(bool),
-                         "pts": pd.to_numeric(played.points, errors="coerce").fillna(0).astype(int)})
+                         "pts": pd.to_numeric(played.points, errors="coerce").fillna(0).astype(int),
+                         "min": mins[played.index].round().astype(int)})
     apps.to_parquet(PROCESSED / f"apps_{season}.parquet", index=False)
 
     box = box.sort_values("game_date")

@@ -11,8 +11,8 @@ from ESPN play-by-play.
 - **Today's Games**: yesterday / today / tomorrow. Each game opens a matchup page with tip-off cards (team tip
   win %, likely jumper, his record, last 5 and the head-to-head between the two jumpers), both teams' player tables,
   and injuries. Only matchup pages have the **vs Opponent** filter (this season, or the last 2 or 3 seasons).
-- **Teams**: every team's numbers, A to Z; click through for the team's players and jumpers.
-- **Players**: every player in the league, sorted by points per game, with search, team and minimum-games filters, plus the tip-off board.
+- **Teams**: every team's totals over the filtered games (no firsts), A to Z; click through for the team's players and jumpers.
+- **Players**: every player in the league, sorted by minutes per game, with search, team and minimum-games filters, plus the tip-off board.
 
 ## Filters (every page, remembered between pages)
 
