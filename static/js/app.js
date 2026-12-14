@@ -196,49 +196,65 @@
     return [espn, "Unknown", "", "", 0];
   }
 
-  // Columns: [label, sub-label, value fn, sort key fn, title fn]
-  function columns() {
+  /* Columns: [label, sub-label, value fn, sort key fn, title fn, cell class, group].
+     Order (user spec): Team share (FGA, FGM) | FG (FGA, FGM, FG%) | 2PT (2PA, 2PM, 2P%) |
+     3PT (3PA, 3PM, 3P%) | Games (GP, GS, PPG) | First (first shot / first 3). Counts are per game. */
+  function columns({ share = true, gs = true } = {}) {
     const att = F.mode === "att";
     const A = r => r.a2 + r.a3, M = r => r.m2 + r.m3;
-    const vol = att ? A : M;
-    const v2 = att ? (r => r.a2) : (r => r.m2), v3 = att ? (r => r.a3) : (r => r.m3);
     const fShot = att ? "fa" : "fm", f3 = att ? "f3a" : "f3m";
     const firstDen = r => r.firstGames ?? r.gp;
+    const pg = (lab, f) => [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`];
+    const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`];
+    const shareOf = (lab, f, tot) => [lab, "", r => (r.ta === undefined ? "" : pct(f(r), r[tot])),
+      r => (r[tot] ? f(r) / r[tot] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[tot]}`)];
+    const g = (group, cols) => cols.map(c => { c[5] = c[5] || ""; c[6] = group; return c; });
     return [
-      ["GP", "", r => r.gp, r => r.gp],
-      ["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
-      ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)],
-      [att ? "FGA" : "FGM", "per game", r => per(vol(r), r.gp), r => (r.gp ? vol(r) / r.gp : -1)],
-      ["2s", att ? "of FGA" : "of FGM", r => pct(v2(r), vol(r)), r => (vol(r) ? v2(r) / vol(r) : -1), r => `${v2(r)} of ${vol(r)}`],
-      ["3s", att ? "of FGA" : "of FGM", r => pct(v3(r), vol(r)), r => (vol(r) ? v3(r) / vol(r) : -1), r => `${v3(r)} of ${vol(r)}`],
-      ["FG%", "", r => pct(M(r), A(r)), r => (A(r) ? M(r) / A(r) : -1), r => `${M(r)}/${A(r)}`],
-      ["2P%", "", r => pct(r.m2, r.a2), r => (r.a2 ? r.m2 / r.a2 : -1), r => `${r.m2}/${r.a2}`],
-      ["3P%", "", r => pct(r.m3, r.a3), r => (r.a3 ? r.m3 / r.a3 : -1), r => `${r.m3}/${r.a3}`],
-      ["Team share", att ? "of team FGA" : "of team FGM", r => (r.ta === undefined ? "" : pct(vol(r), att ? r.ta : r.tm)),
-        r => { const d = att ? r.ta : r.tm; return d ? vol(r) / d : -1; }, r => (r.ta === undefined ? "" : `${vol(r)} of ${att ? r.ta : r.tm}`)],
-      [att ? "First shot" : "First basket", "team's first", r => pct(r[fShot], firstDen(r)), r => (firstDen(r) ? r[fShot] / firstDen(r) : -1),
-        r => `${r[fShot]} of ${firstDen(r)} games`, "first"],
-      [att ? "First 3 att" : "First 3 made", "team's first", r => pct(r[f3], firstDen(r)), r => (firstDen(r) ? r[f3] / firstDen(r) : -1),
-        r => `${r[f3]} of ${firstDen(r)} games`, "first"],
+      ...(share ? g("Team share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
+      ...g("Field goals", [pg("FGA", A), pg("FGM", M), rate("FG%", M, A)]),
+      ...g("2-pointers", [pg("2PA", r => r.a2), pg("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
+      ...g("3-pointers", [pg("3PA", r => r.a3), pg("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
+      ...g("Games", [["GP", "", r => r.gp, r => r.gp], ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0]] : []),
+        ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
+      ...g("Team's first", [
+        [att ? "Shot" : "Basket", att ? "attempted" : "made", r => pct(r[fShot], firstDen(r)), r => (firstDen(r) ? r[fShot] / firstDen(r) : -1),
+          r => `${r[fShot]} of ${firstDen(r)} games`, "first"],
+        [att ? "3 att" : "3 made", "", r => pct(r[f3], firstDen(r)), r => (firstDen(r) ? r[f3] / firstDen(r) : -1),
+          r => `${r[f3]} of ${firstDen(r)} games`, "first"]]),
     ];
   }
 
-  /* Render a sortable stats table. rows: [{key, name (html), stats, cls, pin}]; pinned rows stay on top. */
+  /* Render a sortable stats table. rows: [{name (html), stats, cls, pin, sortName}]; pinned rows stay on top.
+     Columns sharing a group get a header band and a divider on the left of the block. */
   function table(el, rows, opts = {}) {
     const cols = (opts.cols || columns());
-    // Sort by a column label (survives the Attempted/Made label swap) or "name"
-    const state = el._sort || (el._sort = { col: opts.sortBy ?? "PPG", dir: opts.sortBy === "name" ? 1 : -1 });
-    const ci = cols.findIndex(c => c[0] === state.col);
+    // Sort by a column key "group|label" (survives the Attempted/Made label swap) or "name"
+    const key = c => `${c[6] || ""}|${c[0]}`;
+    const state = el._sort || (el._sort = { col: opts.sortBy ?? "Games|PPG", dir: opts.sortBy === "name" ? 1 : -1 });
+    const ci = cols.findIndex(c => key(c) === state.col);
     const sorted = rows.filter(r => !r.pin).sort((a, b) => {
       if (ci < 0) return (a.sortName || "").localeCompare(b.sortName || "") * (state.col === "name" ? state.dir : 1);
       const d = (cols[ci][3](a.stats) - cols[ci][3](b.stats)) * state.dir;
       return d || (b.stats.gp - a.stats.gp);
     });
     const all = rows.filter(r => r.pin).concat(sorted, opts.tail || []);
-    const head = `<thead><tr><th class="name-col ${state.col === "name" ? "sorted" : ""}" data-col="name">${opts.nameLabel || "Player"}</th>${cols.map(c =>
-      `<th data-col="${esc(c[0])}" class="${c[5] || ""} ${state.col === c[0] ? "sorted" : ""}">${c[0]}${c[1] ? `<span class="sub">${c[1]}</span>` : ""}</th>`).join("")}</tr></thead>`;
-    const body = all.map(r => `<tr class="${r.cls || ""}"><td class="name-col">${r.name}</td>${cols.map(c =>
-      `<td class="${c[5] || ""}" ${c[4] ? `title="${esc(c[4](r.stats))}"` : ""}>${c[2](r.stats)}</td>`).join("")}</tr>`).join("");
+    const starts = cols.map((c, i) => i === 0 || c[6] !== cols[i - 1][6]);
+    const cls = (c, i) => `${c[5] || ""} ${starts[i] ? "gstart" : ""}`;
+    let bands = "";
+    if (cols.some(c => c[6])) {
+      bands = `<tr class="bands"><th class="name-col"></th>`;
+      cols.forEach((c, i) => {
+        if (!starts[i]) return;
+        let n = 1;
+        while (i + n < cols.length && !starts[i + n]) n++;
+        bands += `<th colspan="${n}" class="gstart ${c[5] || ""}">${esc(c[6] || "")}</th>`;
+      });
+      bands += "</tr>";
+    }
+    const head = `<thead>${bands}<tr><th class="name-col ${state.col === "name" ? "sorted" : ""}" data-col="name">${opts.nameLabel || "Player"}</th>${cols.map((c, i) =>
+      `<th data-col="${esc(key(c))}" class="${cls(c, i)} ${state.col === key(c) ? "sorted" : ""}">${c[0]}${c[1] ? `<span class="sub">${c[1]}</span>` : ""}</th>`).join("")}</tr></thead>`;
+    const body = all.map(r => `<tr class="${r.cls || ""}"><td class="name-col">${r.name}</td>${cols.map((c, i) =>
+      `<td class="${cls(c, i)}" ${c[4] ? `title="${esc(c[4](r.stats))}"` : ""}>${c[2](r.stats)}</td>`).join("")}</tr>`).join("");
     el.innerHTML = head + `<tbody>${body || `<tr><td class="muted" colspan="${cols.length + 1}">No games in this filter.</td></tr>`}</tbody>`;
     el.querySelectorAll("th[data-col]").forEach(th => th.onclick = () => {
       const c = th.dataset.col;
@@ -373,8 +389,8 @@
         const s = teamStats(D, t, lastN(D.teamGames[t], num(F.games)));
         return { name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...s, gs: "" } };
       });
-      const cols = columns().filter(c => c[0] !== "GS" && c[0] !== "Team share");
-      cols.push(["Tip-offs", "won", r => pct(r.tipWins, r.tips), r => (r.tips ? r.tipWins / r.tips : -1), r => `${r.tipWins} of ${r.tips}`]);
+      const cols = columns({ share: false, gs: false });
+      cols.push(["Won", "", r => pct(r.tipWins, r.tips), r => (r.tips ? r.tipWins / r.tips : -1), r => `${r.tipWins} of ${r.tips}`, "", "Tip-offs"]);
       table(document.getElementById("teams-table"), rows, { cols, nameLabel: "Team", sortBy: "name" });
     };
     initFilters(render);
@@ -417,7 +433,7 @@
     ];
     const data = rows.map(r => ({ name: nameCell(r.espn, ` <span class="pos">${esc(D.teams[r.team]?.abbr || "")}</span>`),
                                   stats: { ...r, gp: r.jumps } }));
-    table(el, data, { cols, sortBy: "Jumps" });
+    table(el, data, { cols, sortBy: "|Jumps" });
   }
 
   async function pagePlayers() {

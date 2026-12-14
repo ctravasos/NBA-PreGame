@@ -58,6 +58,11 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
 .stats .name-col { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .stats tbody tr:hover td { background: var(--surface-hover); }
 .stats td.first, .stats th.first { background: rgba(242, 107, 29, .08); }
+/* Column blocks: a band over each group and a divider down its left edge */
+.stats tr.bands th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2);
+  text-align: center; cursor: default; padding: 6px 10px 2px; border-bottom: 1px solid var(--border); }
+.stats tr.bands th:hover { background: transparent; }
+.stats .gstart { border-left: 2px solid var(--border); }
 .stats tr.team-row td { background: #262C35; font-weight: 700; border-bottom: 2px solid var(--border); }
 .stats tr.out td { opacity: .45; }
 .hs { width: 28px; height: 21px; object-fit: cover; object-position: top; vertical-align: middle; margin-right: 8px;
