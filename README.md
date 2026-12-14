@@ -1,5 +1,6 @@
 # NBA PreGame
-n**Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
+
+**Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
 
 A static site with a few pregame shooting stats per player and team: shot mix (2s vs 3s), FG% / 2P% / 3P%,
 who takes and makes the team's first shot and first 3, and opening-tip results. Rebuilt every morning
