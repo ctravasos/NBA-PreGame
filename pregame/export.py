@@ -1,17 +1,16 @@
 """Turn a season's processed tables into one compact JSON file the browser filters on.
 
 Everything the filters need is kept per game, so the page can add up any combination of
-games window (season / last 10 / last 5 / last 1 / vs an opponent), half, possessions and
+games window (season / last 10 / last 5 / last 1 / vs an opponent), possessions and
 attempts-vs-makes without the build making a page for each.
 
   players: [[espn_id, name, pos, headshot, team_id], ...]      rows below refer to these by index
   games:   [[espn_game_id, date, home_team_id, away_team_id], ...]
-  apps:    flat [game, player, team, starter] per player-game played
-  shots:   flat [game, player, team, half, bucket, fga2, fgm2, fga3, fgm3] per player / game / half / bucket
-           (bucket = the shooting team's possession within the half: 0 = 1st, 1 = 2nd-5th, 2 = 6th-10th, 3 = 11th+)
-  firsts:  flat [game, team, scope, first FGA, first FGM, first 3PA, first 3PM] (scope 1 = game, 2 = 2nd half;
-           player index, -1 if none)
-  gfirst:  flat [game, scope, team with the game's first FGA, first FGM, first 3PA, first 3PM] (0 if none)
+  apps:    flat [game, player, team, starter, points] per player-game played
+  shots:   flat [game, player, team, bucket, fga2, fgm2, fga3, fgm3] per player / game / bucket
+           (bucket = the shooting team's possession of the game: 0 = 1st, 1 = 2nd-5th, 2 = 6th-10th, 3 = 11th+)
+  firsts:  flat [game, team, first FGA, first FGM, first 3PA, first 3PM] (player index, -1 if none)
+  gfirst:  flat [game, team with the game's first FGA, first FGM, first 3PA, first 3PM] (0 if none)
   tips:    flat [game, jumper_a, team_a, jumper_b, team_b, team that got the ball (0 = none)]
 """
 import json
@@ -29,18 +28,16 @@ def bucket(poss: pd.Series) -> np.ndarray:
     return out
 
 
-def firsts(shots: pd.DataFrame, scope: int) -> pd.DataFrame:
-    s = shots if scope == 1 else shots[shots.half == 2]
-    s = s.sort_values("seq")
+def firsts(shots: pd.DataFrame) -> pd.DataFrame:
+    """Each team's first shot / make / 3 attempted / 3 made of the game (player ids)."""
+    s = shots.sort_values("seq")
     g = ["game_id", "team_id"]
 
     def first(df):
         return df.groupby(g).player_id.first()
 
-    out = pd.DataFrame({"fa": first(s), "fm": first(s[s.made]), "f3a": first(s[s.value == 3]),
-                        "f3m": first(s[(s.value == 3) & s.made])}).reset_index()
-    out["scope"] = scope
-    return out
+    return pd.DataFrame({"fa": first(s), "fm": first(s[s.made]), "f3a": first(s[s.value == 3]),
+                         "f3m": first(s[(s.value == 3) & s.made])}).reset_index()
 
 
 def season_json(season: int) -> dict:
@@ -73,32 +70,27 @@ def season_json(season: int) -> dict:
         pidx = {p: i for i, p in enumerate(players.player_id)}
 
     s = shots[shots.game_id.isin(gi)].copy()
-    s["bucket"] = bucket(s.poss_half)
+    s["bucket"] = bucket(s.poss_game)
     s["fga2"], s["fga3"] = (s.value == 2).astype(int), (s.value == 3).astype(int)
     s["fgm2"], s["fgm3"] = s.fga2 * s.made, s.fga3 * s.made
-    agg = s.groupby(["game_id", "player_id", "team_id", "half", "bucket"])[["fga2", "fgm2", "fga3", "fgm3"]].sum().reset_index()
-    shot_rows = np.column_stack([agg.game_id.map(gi), agg.player_id.map(pidx), agg.team_id, agg.half, agg.bucket,
+    agg = s.groupby(["game_id", "player_id", "team_id", "bucket"])[["fga2", "fgm2", "fga3", "fgm3"]].sum().reset_index()
+    shot_rows = np.column_stack([agg.game_id.map(gi), agg.player_id.map(pidx), agg.team_id, agg.bucket,
                                  agg.fga2, agg.fgm2, agg.fga3, agg.fgm3]).astype(int).ravel().tolist()
 
-    f = pd.concat([firsts(s, 1), firsts(s, 2)])
+    f = firsts(s)
     pid = lambda col: f[col].map(pidx).fillna(-1).astype(int)
-    first_rows = np.column_stack([f.game_id.map(gi), f.team_id, f.scope, pid("fa"), pid("fm"), pid("f3a"),
+    first_rows = np.column_stack([f.game_id.map(gi), f.team_id, pid("fa"), pid("fm"), pid("f3a"),
                                   pid("f3m")]).astype(int).ravel().tolist()
 
-    gf = []
-    for scope in (1, 2):
-        x = (s if scope == 1 else s[s.half == 2]).sort_values("seq")
-        g = pd.DataFrame({"fa": x.groupby("game_id").team_id.first(),
-                          "fm": x[x.made].groupby("game_id").team_id.first(),
-                          "f3a": x[x.value == 3].groupby("game_id").team_id.first(),
-                          "f3m": x[(x.value == 3) & x.made].groupby("game_id").team_id.first()}).fillna(0).reset_index()
-        g["scope"] = scope
-        gf.append(g)
-    gf = pd.concat(gf)
-    gfirst_rows = np.column_stack([gf.game_id.map(gi), gf.scope, gf.fa, gf.fm, gf.f3a, gf.f3m]).astype(int).ravel().tolist()
+    x = s.sort_values("seq")
+    gf = pd.DataFrame({"fa": x.groupby("game_id").team_id.first(),
+                       "fm": x[x.made].groupby("game_id").team_id.first(),
+                       "f3a": x[x.value == 3].groupby("game_id").team_id.first(),
+                       "f3m": x[(x.value == 3) & x.made].groupby("game_id").team_id.first()}).fillna(0).reset_index()
+    gfirst_rows = np.column_stack([gf.game_id.map(gi), gf.fa, gf.fm, gf.f3a, gf.f3m]).astype(int).ravel().tolist()
 
     a = apps[apps.game_id.isin(gi)]
-    app_rows = np.column_stack([a.game_id.map(gi), a.player_id.map(pidx), a.team_id, a.starter.astype(int)]
+    app_rows = np.column_stack([a.game_id.map(gi), a.player_id.map(pidx), a.team_id, a.starter.astype(int), a.pts]
                                ).astype(int).ravel().tolist()
 
     t = tips[tips.game_id.isin(gi)]

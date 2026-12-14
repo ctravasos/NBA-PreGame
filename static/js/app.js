@@ -5,16 +5,14 @@
    Filters (shared by all pages, remembered in localStorage):
      games: season | 10 | 5 | 1 | opp   (team pages: the team's last N games; Players tab: the player's
                                          last N games played; opp: games vs today's opponent, game page only)
-     half:  full | 1 | 2
-     poss:  1 | 5 | 10 | all            (the team's first N possessions of the half; with "Full game" that
-                                         means the first N of the game)
+     poss:  all | 10 | 5 | 1            (the team's first N possessions of the game)
      mode:  att | made                  (shot counts and "firsts" use attempts or makes)
 */
 (function () {
   "use strict";
 
   // ---------------------------------------------------------------- data loading / indexing
-  const SHOT_W = 9, APP_W = 4, FIRST_W = 7, GFIRST_W = 6, TIP_W = 6;
+  const SHOT_W = 8, APP_W = 5, FIRST_W = 6, GFIRST_W = 5, TIP_W = 6;
   const cache = {};     // season -> promise of indexed data
   const loaded = {};    // season -> indexed data, once fetched
 
@@ -49,27 +47,19 @@
   const lastN = (arr, n) => (n === "season" ? arr : arr.slice(-n));
 
   // ---------------------------------------------------------------- filters
-  const DEFAULTS = { games: "season", oppSeasons: "1", half: "full", poss: "all", mode: "att" };
+  const DEFAULTS = { games: "season", oppSeasons: "1", poss: "all", mode: "att" };
   const F = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("pg-filters") || "{}"));
-  const num = v => (v === "season" || v === "all" || v === "opp" || v === "full" ? v : +v);
-
-  function shotFilter() {
-    const halves = F.half === "full" ? (F.poss === "all" ? [1, 2] : [1]) : [+F.half];
-    const maxBucket = { 1: 0, 5: 1, 10: 2, all: 3 }[F.poss];
-    return { h1: halves.includes(1), h2: halves.includes(2), maxBucket, scope: F.half === "2" ? 2 : 1 };
-  }
+  delete F.half;  // the half filter was removed
+  const num = v => (v === "season" || v === "all" || v === "opp" ? v : +v);
+  const maxBucket = () => ({ 1: 0, 5: 1, 10: 2, all: 3 }[F.poss]);
 
   function describe() {
     const g = { season: "the whole season", 10: "the last 10 games", 5: "the last 5 games", 1: "the last game",
                 opp: `games vs the opponent (${F.oppSeasons === "1" ? "this season" : "last " + F.oppSeasons + " seasons"})` }[F.games];
-    let part;
-    if (F.poss === "all") part = { full: "the full game", 1: "the 1st half", 2: "the 2nd half" }[F.half];
-    else {
-      const n = F.poss === "1" ? "first possession" : `first ${F.poss} possessions`;
-      part = `each team's ${n} of the ${F.half === "2" ? "2nd half" : "game"}`;
-    }
+    const part = F.poss === "all" ? "the full game"
+      : `each team's ${F.poss === "1" ? "first possession" : `first ${F.poss} possessions`} of the game`;
     const first = F.mode === "att" ? "first shot / first 3 attempted" : "first basket / first 3 made";
-    return `Shots in ${part}, over ${g}. ${cap(first)}: who had the team's ${F.half === "2" ? "first of the 2nd half" : "first of the game"} (% of games played).`;
+    return `Shots in ${part}, over ${g}. ${cap(first)}: who had the team's first of the game (% of games played). PPG is the full game.`;
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -102,68 +92,68 @@
   /* Player stats in one season. keep(g, t, p) decides which player-games count.
      Returns Map espn id -> stats (merge seasons with addInto). */
   function playerStats(D, keep, out = new Map()) {
-    const sf = shotFilter();
+    const mb = maxBucket();
     const S = D.shots, teamTot = new Map();
     const get = e => {
-      if (!out.has(e)) out.set(e, { gp: 0, gs: 0, a2: 0, m2: 0, a3: 0, m3: 0, ta: 0, tm: 0,
-                                    fa: 0, fm: 0, f3a: 0, f3m: 0 });
+      if (!out.has(e)) out.set(e, emptyStats());
       return out.get(e);
     };
     for (let i = 0; i < S.length; i += SHOT_W) {
-      const h = S[i + 3];
-      if (S[i + 4] > sf.maxBucket || (h === 1 ? !sf.h1 : !sf.h2)) continue;
+      if (S[i + 3] > mb) continue;
       const g = S[i], p = S[i + 1], t = S[i + 2];
       const k = g * 100000 + t;
       let tt = teamTot.get(k);
       if (!tt) teamTot.set(k, tt = [0, 0]);
-      tt[0] += S[i + 5] + S[i + 7]; tt[1] += S[i + 6] + S[i + 8];
+      tt[0] += S[i + 4] + S[i + 6]; tt[1] += S[i + 5] + S[i + 7];
       if (!keep(g, t, p)) continue;
       const r = get(D.espn[p]);
-      r.a2 += S[i + 5]; r.m2 += S[i + 6]; r.a3 += S[i + 7]; r.m3 += S[i + 8];
+      r.a2 += S[i + 4]; r.m2 += S[i + 5]; r.a3 += S[i + 6]; r.m3 += S[i + 7];
     }
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) {
       const g = A[i], p = A[i + 1], t = A[i + 2];
       if (!keep(g, t, p)) continue;
       const r = get(D.espn[p]);
-      r.gp++; r.gs += A[i + 3];
+      r.gp++; r.gs += A[i + 3]; r.pts += A[i + 4];
       const tt = teamTot.get(g * 100000 + t);
       if (tt) { r.ta += tt[0]; r.tm += tt[1]; }
     }
     const Fs = D.firsts;
     for (let i = 0; i < Fs.length; i += FIRST_W) {
-      if (Fs[i + 2] !== sf.scope) continue;
       const g = Fs[i], t = Fs[i + 1];
       ["fa", "fm", "f3a", "f3m"].forEach((key, j) => {
-        const p = Fs[i + 3 + j];
+        const p = Fs[i + 2 + j];
         if (p >= 0 && keep(g, t, p)) get(D.espn[p])[key]++;
       });
     }
     return out;
   }
 
+  const emptyStats = () => ({ gp: 0, gs: 0, pts: 0, a2: 0, m2: 0, a3: 0, m3: 0, ta: 0, tm: 0, fa: 0, fm: 0, f3a: 0, f3m: 0 });
+  const emptyTeam = () => ({ gp: 0, pts: 0, a2: 0, m2: 0, a3: 0, m3: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0, tips: 0, tipWins: 0 });
+
   /* Team totals over a set of (game, team) pairs: shots, how often the team had the game's first
      shot / make / 3, and the opening tip. */
   function teamStats(D, team, games, out) {
-    const sf = shotFilter();
-    out ||= { gp: 0, a2: 0, m2: 0, a3: 0, m3: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0, tips: 0, tipWins: 0 };
+    const mb = maxBucket();
+    out ||= emptyTeam();
     const set = new Set(games);
     out.gp += set.size;
     const S = D.shots;
     for (let i = 0; i < S.length; i += SHOT_W) {
-      if (S[i + 2] !== team || !set.has(S[i])) continue;
-      const h = S[i + 3];
-      if (S[i + 4] > sf.maxBucket || (h === 1 ? !sf.h1 : !sf.h2)) continue;
-      out.a2 += S[i + 5]; out.m2 += S[i + 6]; out.a3 += S[i + 7]; out.m3 += S[i + 8];
+      if (S[i + 2] !== team || !set.has(S[i]) || S[i + 3] > mb) continue;
+      out.a2 += S[i + 4]; out.m2 += S[i + 5]; out.a3 += S[i + 6]; out.m3 += S[i + 7];
     }
+    const A = D.apps;
+    for (let i = 0; i < A.length; i += APP_W) if (A[i + 2] === team && set.has(A[i])) out.pts += A[i + 4];
     const G = D.gfirst;
     for (let i = 0; i < G.length; i += GFIRST_W) {
-      if (G[i + 1] !== sf.scope || !set.has(G[i])) continue;
+      if (!set.has(G[i])) continue;
       out.firstGames++;
-      if (G[i + 2] === team) out.fa++;
-      if (G[i + 3] === team) out.fm++;
-      if (G[i + 4] === team) out.f3a++;
-      if (G[i + 5] === team) out.f3m++;
+      if (G[i + 1] === team) out.fa++;
+      if (G[i + 2] === team) out.fm++;
+      if (G[i + 3] === team) out.f3a++;
+      if (G[i + 4] === team) out.f3m++;
     }
     const T = D.tips;
     for (let i = 0; i < T.length; i += TIP_W) {
@@ -217,6 +207,7 @@
     return [
       ["GP", "", r => r.gp, r => r.gp],
       ["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
+      ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)],
       [att ? "FGA" : "FGM", "per game", r => per(vol(r), r.gp), r => (r.gp ? vol(r) / r.gp : -1)],
       ["2s", att ? "of FGA" : "of FGM", r => pct(v2(r), vol(r)), r => (vol(r) ? v2(r) / vol(r) : -1), r => `${v2(r)} of ${vol(r)}`],
       ["3s", att ? "of FGA" : "of FGM", r => pct(v3(r), vol(r)), r => (vol(r) ? v3(r) / vol(r) : -1), r => `${v3(r)} of ${vol(r)}`],
@@ -235,20 +226,23 @@
   /* Render a sortable stats table. rows: [{key, name (html), stats, cls, pin}]; pinned rows stay on top. */
   function table(el, rows, opts = {}) {
     const cols = (opts.cols || columns());
-    const state = el._sort || (el._sort = { col: opts.sortCol ?? 8, dir: -1 });
+    // Sort by a column label (survives the Attempted/Made label swap) or "name"
+    const state = el._sort || (el._sort = { col: opts.sortBy ?? "PPG", dir: opts.sortBy === "name" ? 1 : -1 });
+    const ci = cols.findIndex(c => c[0] === state.col);
     const sorted = rows.filter(r => !r.pin).sort((a, b) => {
-      const d = (cols[state.col][3](a.stats) - cols[state.col][3](b.stats)) * state.dir;
+      if (ci < 0) return (a.sortName || "").localeCompare(b.sortName || "") * (state.col === "name" ? state.dir : 1);
+      const d = (cols[ci][3](a.stats) - cols[ci][3](b.stats)) * state.dir;
       return d || (b.stats.gp - a.stats.gp);
     });
     const all = rows.filter(r => r.pin).concat(sorted, opts.tail || []);
-    const head = `<thead><tr><th class="name-col">${opts.nameLabel || "Player"}</th>${cols.map((c, i) =>
-      `<th data-col="${i}" class="${c[5] || ""} ${state.col === i ? "sorted" : ""}">${c[0]}${c[1] ? `<span class="sub">${c[1]}</span>` : ""}</th>`).join("")}</tr></thead>`;
+    const head = `<thead><tr><th class="name-col ${state.col === "name" ? "sorted" : ""}" data-col="name">${opts.nameLabel || "Player"}</th>${cols.map(c =>
+      `<th data-col="${esc(c[0])}" class="${c[5] || ""} ${state.col === c[0] ? "sorted" : ""}">${c[0]}${c[1] ? `<span class="sub">${c[1]}</span>` : ""}</th>`).join("")}</tr></thead>`;
     const body = all.map(r => `<tr class="${r.cls || ""}"><td class="name-col">${r.name}</td>${cols.map(c =>
       `<td class="${c[5] || ""}" ${c[4] ? `title="${esc(c[4](r.stats))}"` : ""}>${c[2](r.stats)}</td>`).join("")}</tr>`).join("");
     el.innerHTML = head + `<tbody>${body || `<tr><td class="muted" colspan="${cols.length + 1}">No games in this filter.</td></tr>`}</tbody>`;
     el.querySelectorAll("th[data-col]").forEach(th => th.onclick = () => {
-      const c = +th.dataset.col;
-      state.dir = state.col === c ? -state.dir : -1;
+      const c = th.dataset.col;
+      state.dir = state.col === c ? -state.dir : (c === "name" ? 1 : -1);
       state.col = c;
       table(el, rows, opts);
     });
@@ -295,7 +289,7 @@
       const ja = likelyJumper(away), jh = likelyJumper(home);
       const cards = [];
       for (const [team, opp, je, label] of [[away, home, ja, "away"], [home, away, jh, "home"]]) {
-        let tot = { tips: 0, tipWins: 0, gp: 0, a2: 0, m2: 0, a3: 0, m3: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0 };
+        let tot = emptyTeam();
         let jr = null;
         for (const d of ctx) {
           const games = F.games === "opp" ? (d.teamGames[team] || []).filter(g => oppOf(d, g, team) === opp)
@@ -344,7 +338,7 @@
       for (const [side, team, opp] of [["away", away, home], ["home", home, away]]) {
         const roster = new Set([...(D.roster[team] || [])].map(p => D.espn[p]));
         const stats = new Map();
-        const teamTot = { tips: 0, tipWins: 0, gp: 0, a2: 0, m2: 0, a3: 0, m3: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0 };
+        const teamTot = emptyTeam();
         for (const d of ctx) {
           if (F.games === "opp") {
             // vs Opponent: the player's games against that team, whoever he played for
@@ -357,7 +351,7 @@
           }
         }
         const rows = [...roster].map(e => {
-          const s = stats.get(e) || { gp: 0, gs: 0, a2: 0, m2: 0, a3: 0, m3: 0, ta: 0, tm: 0, fa: 0, fm: 0, f3a: 0, f3m: 0 };
+          const s = stats.get(e) || emptyStats();
           const out = inj[e] && /out/i.test(inj[e].status);
           return { name: nameCell(e, injuryBadge(inj[e])), stats: s, cls: out ? "out" : "", out };
         }).filter(r => r.stats.gp > 0 || r.out);
@@ -377,11 +371,11 @@
     const render = () => {
       const rows = Object.keys(D.teams).map(Number).filter(t => D.teamGames[t]).map(t => {
         const s = teamStats(D, t, lastN(D.teamGames[t], num(F.games)));
-        return { name: teamCell(D, t), stats: { ...s, gs: "" } };
+        return { name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...s, gs: "" } };
       });
       const cols = columns().filter(c => c[0] !== "GS" && c[0] !== "Team share");
       cols.push(["Tip-offs", "won", r => pct(r.tipWins, r.tips), r => (r.tips ? r.tipWins / r.tips : -1), r => `${r.tipWins} of ${r.tips}`]);
-      table(document.getElementById("teams-table"), rows, { cols, nameLabel: "Team", sortCol: 8 });
+      table(document.getElementById("teams-table"), rows, { cols, nameLabel: "Team", sortBy: "name" });
     };
     initFilters(render);
     render();
@@ -423,7 +417,7 @@
     ];
     const data = rows.map(r => ({ name: nameCell(r.espn, ` <span class="pos">${esc(D.teams[r.team]?.abbr || "")}</span>`),
                                   stats: { ...r, gp: r.jumps } }));
-    table(el, data, { cols, sortCol: 0 });
+    table(el, data, { cols, sortBy: "Jumps" });
   }
 
   async function pagePlayers() {

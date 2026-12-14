@@ -11,20 +11,19 @@ from ESPN play-by-play.
 - **Today's Games**: yesterday / today / tomorrow. Each game opens a matchup page with tip-off cards (team tip
   win %, likely jumper, his record, last 5 and the head-to-head between the two jumpers), both teams' player tables,
   and injuries. Only matchup pages have the **vs Opponent** filter (this season, or the last 2 or 3 seasons).
-- **Teams**: every team's numbers; click through for the team's players and jumpers.
-- **Players**: every player in the league, with search, team and minimum-games filters, plus the tip-off board.
+- **Teams**: every team's numbers, A to Z; click through for the team's players and jumpers.
+- **Players**: every player in the league, sorted by points per game, with search, team and minimum-games filters, plus the tip-off board.
 
 ## Filters (every page, remembered between pages)
 
 | Filter | Options |
 |---|---|
 | Games | Season · Last 10 · Last 5 · Last 1 (· vs Opponent on matchups) |
-| Half | Full game · 1st half · 2nd half |
-| Possessions | First 1 · First 5 · First 10 · All (the team's first N possessions of the game, or of the half picked) |
+| Possessions | All · First 10 · First 5 · First 1 (the team's first N possessions of the game) |
 | Shots | Attempted · Made |
 
-**First shot / first basket / first 3** use the team's first one of the game, or of the 2nd half when 2nd half
-is picked, as a % of games the player played. "Team share" is the player's share of the team's attempts or makes
+**First shot / first basket / first 3** use the team's first one of the game, as a % of games the player played.
+**PPG** is full-game points from the box score (not affected by the possessions filter). "Team share" is the player's share of the team's attempts or makes
 in the filter.
 
 ## How it works
