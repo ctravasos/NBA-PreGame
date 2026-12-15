@@ -12,7 +12,7 @@
   "use strict";
 
   // ---------------------------------------------------------------- data loading / indexing
-  const SHOT_W = 8, APP_W = 6, FIRST_W = 6, GFIRST_W = 5, TIP_W = 6;
+  const SHOT_W = 10, APP_W = 6, FIRST_W = 6, GFIRST_W = 5, TIP_W = 6;
   const cache = {};     // season -> promise of indexed data
   const loaded = {};    // season -> indexed data, once fetched
 
@@ -116,7 +116,7 @@
       tt[0] += S[i + 4] + S[i + 6]; tt[1] += S[i + 5] + S[i + 7];
       if (!keep(g, t, p)) continue;
       const r = get(D.espn[p]);
-      r.a2 += S[i + 4]; r.m2 += S[i + 5]; r.a3 += S[i + 6]; r.m3 += S[i + 7];
+      r.a2 += S[i + 4]; r.m2 += S[i + 5]; r.a3 += S[i + 6]; r.m3 += S[i + 7]; r.da += S[i + 8]; r.dm += S[i + 9];
     }
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) {
@@ -139,8 +139,8 @@
     return out;
   }
 
-  const emptyStats = () => ({ gp: 0, gs: 0, pts: 0, min: 0, a2: 0, m2: 0, a3: 0, m3: 0, ta: 0, tm: 0, fa: 0, fm: 0, f3a: 0, f3m: 0 });
-  const emptyTeam = () => ({ gp: 0, pts: 0, a2: 0, m2: 0, a3: 0, m3: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0, tips: 0, tipWins: 0 });
+  const emptyStats = () => ({ gp: 0, gs: 0, pts: 0, min: 0, a2: 0, m2: 0, a3: 0, m3: 0, da: 0, dm: 0, ta: 0, tm: 0, fa: 0, fm: 0, f3a: 0, f3m: 0 });
+  const emptyTeam = () => ({ gp: 0, pts: 0, a2: 0, m2: 0, a3: 0, m3: 0, da: 0, dm: 0, fa: 0, fm: 0, f3a: 0, f3m: 0, firstGames: 0, tips: 0, tipWins: 0 });
 
   /* Team totals over a set of (game, team) pairs: shots, how often the team had the game's first
      shot / make / 3, and the opening tip. */
@@ -152,7 +152,7 @@
     const S = D.shots;
     for (let i = 0; i < S.length; i += SHOT_W) {
       if (S[i + 2] !== team || !set.has(S[i]) || S[i + 3] > mb) continue;
-      out.a2 += S[i + 4]; out.m2 += S[i + 5]; out.a3 += S[i + 6]; out.m3 += S[i + 7];
+      out.a2 += S[i + 4]; out.m2 += S[i + 5]; out.a3 += S[i + 6]; out.m3 += S[i + 7]; out.da += S[i + 8]; out.dm += S[i + 9];
     }
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) if (A[i + 2] === team && set.has(A[i])) out.pts += A[i + 4];
@@ -239,6 +239,7 @@
       ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A)]),
       ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
       ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
+      ...g("Dunks", [cnt("DNK", r => r.dm), cnt("DNKA", r => r.da), rate("DNK%", r => r.dm, r => r.da)]),
       ...g("Games", [["GP", "", r => r.gp, r => r.gp],
         ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
                   // Total minutes, but ranked by minutes per game so Totals keeps the Per Game order

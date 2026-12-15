@@ -193,6 +193,8 @@ def extract_season(season: int, league: League = NBA) -> None:
         "half": np.where(s.period_number <= 2, 1, 2).astype(np.int8),
         "poss_game": s.poss_game.astype(np.int16), "poss_half": s.poss_half.astype(np.int16),
         "value": shot_value(s).astype(np.int8), "made": s.scoring_play.fillna(False).astype(bool),
+        # Dunk = any shot type with "Dunk" in it (Running / Cutting / Alley Oop / Putback / Tip Dunk Shot, ...)
+        "dunk": s.type_text.str.contains("Dunk", case=False, na=False),
     })
     shots["opp_id"] = np.where(shots.team_id == home[s.index], away[s.index], home[s.index])
     PROCESSED.mkdir(parents=True, exist_ok=True)

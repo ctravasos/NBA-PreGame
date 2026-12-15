@@ -7,7 +7,7 @@ attempts-vs-makes without the build making a page for each.
   players: [[espn_id, name, pos, headshot, team_id], ...]      rows below refer to these by index
   games:   [[espn_game_id, date, home_team_id, away_team_id, kind], ...]  (kind: see data.REG ... data.PLAYOFF)
   apps:    flat [game, player, team, starter, points, minutes] per player-game played
-  shots:   flat [game, player, team, bucket, fga2, fgm2, fga3, fgm3] per player / game / bucket
+  shots:   flat [game, player, team, bucket, fga2, fgm2, fga3, fgm3, dunk att, dunk made] per player / game / bucket
            (bucket = the shooting team's possession of the game: 0 = 1st, 1 = 2nd-5th, 2 = 6th-10th, 3 = 11th+)
   firsts:  flat [game, team, first FGA, first FGM, first 3PA, first 3PM] (player index, -1 if none)
   gfirst:  flat [game, team with the game's first FGA, first FGM, first 3PA, first 3PM] (0 if none)
@@ -77,9 +77,11 @@ def season_json(season: int, league: League = NBA) -> dict:
     s["bucket"] = bucket(s.poss_game)
     s["fga2"], s["fga3"] = (s.value == 2).astype(int), (s.value == 3).astype(int)
     s["fgm2"], s["fgm3"] = s.fga2 * s.made, s.fga3 * s.made
-    agg = s.groupby(["game_id", "player_id", "team_id", "bucket"])[["fga2", "fgm2", "fga3", "fgm3"]].sum().reset_index()
+    s["dka"] = s.dunk.astype(int)
+    s["dkm"] = s.dka * s.made
+    agg = s.groupby(["game_id", "player_id", "team_id", "bucket"])[["fga2", "fgm2", "fga3", "fgm3", "dka", "dkm"]].sum().reset_index()
     shot_rows = np.column_stack([agg.game_id.map(gi), agg.player_id.map(pidx), agg.team_id, agg.bucket,
-                                 agg.fga2, agg.fgm2, agg.fga3, agg.fgm3]).astype(int).ravel().tolist()
+                                 agg.fga2, agg.fgm2, agg.fga3, agg.fgm3, agg.dka, agg.dkm]).astype(int).ravel().tolist()
 
     f = firsts(s)
     pid = lambda col: f[col].map(pidx).fillna(-1).astype(int)

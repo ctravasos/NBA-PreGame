@@ -3,7 +3,7 @@
 **Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
 
 NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats
-per player and team: 2s and 3s attempted and made, FG% / 2P% / 3P%, FG team share, the starting five's share of shots,
+per player and team: 2s and 3s attempted and made, FG% / 2P% / 3P%, dunks, FG team share, the starting five's share of shots,
 and opening-tip results. Rebuilt every morning from ESPN play-by-play.
 
 ## Tabs
@@ -45,6 +45,7 @@ in the filter.
   Run `python run.py validate` to recheck.
 - **Opening tip**: the first jump ball of each game. The jumper on the team that gains possession gets the win.
 - **2 vs 3**: ESPN's `points_attempted` (same method as nba-shot-mix).
+- **Dunks**: any shot whose play type contains "Dunk" (running, cutting, alley-oop, putback, tip, reverse...). DNK = made, DNKA = attempted.
 - **Team share** = the player's FGA (or FGM) ÷ his team's FGA (or FGM) in the games he played, within the possessions filter.
 - **Game kinds**: play-in and playoff games are labelled in ESPN's data. NBA Cup knockout games are filed as regular season,
   so they're identified from the scoreboard's game notes (saved in `data/processed/cup_YYYY.json` once the final is played).
