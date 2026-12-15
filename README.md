@@ -2,8 +2,9 @@
 
 **Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
 
-FG team share, the starting five's share of shots, and opening-tip results. Rebuilt every morning
-from ESPN play-by-play.
+NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats
+per player and team: 2s and 3s attempted and made, FG% / 2P% / 3P%, FG team share, the starting five's share of shots,
+and opening-tip results. Rebuilt every morning from ESPN play-by-play.
 
 ## Tabs
 
@@ -18,8 +19,7 @@ from ESPN play-by-play.
 
 ## Matchup and team pages
 
-- **Starting 5**: tick up to 5 players. The 5 who started most in the team's last 5 games come pre-ticked, skipping
-  anyone listed Out. **Starting 5 Share** rescales the ticked players' FG team share so the five add up to 100%,
+- **Starting 5**: tick up to 5 players. The 5 who started the team's previous game come pre-ticked. **Starting 5 Share** rescales the ticked players' FG team share so the five add up to 100%,
   keeping them in proportion to each other.
 - Matchups: injured players stay in MPG order, faded and badged. **Back-to-back** marks a team that played the day
   before; **DNP last game** marks a player who wasn't in the team's previous box score.

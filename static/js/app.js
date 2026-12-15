@@ -294,21 +294,13 @@
     });
   }
 
-  /* Starting 5: default = the team's most frequent starters over its last 5 games (skipping anyone listed Out),
-     ties broken by minutes. */
-  function defaultStarters(D, team, isOut = () => false) {
-    const recent = new Set(lastN(D.teamGames[team] || [], 5));
-    const c = new Map();
+  /* Starting 5: pre-ticked with the five who started the team's previous game in this page's set. */
+  function defaultStarters(D, team) {
+    const last = (D.teamGames[team] || []).at(-1);
+    const out = new Set();
     const A = D.apps;
-    for (let i = 0; i < A.length; i += APP_W) {
-      if (A[i + 2] !== team || !recent.has(A[i])) continue;
-      const e = D.espn[A[i + 1]];
-      const r = c.get(e) || [0, 0];
-      r[0] += A[i + 3]; r[1] += A[i + 5];
-      c.set(e, r);
-    }
-    return new Set([...c].filter(([e]) => !isOut(e)).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])
-      .slice(0, 5).map(([e]) => e));
+    for (let i = 0; i < A.length; i += APP_W) if (A[i] === last && A[i + 2] === team && A[i + 3]) out.add(D.espn[A[i + 1]]);
+    return out;
   }
 
   /* Rescale the picked players' FG team share (FGA / team FGA in his games, same for FGM) to sum to 100%. */
@@ -382,7 +374,7 @@
         el.innerHTML = `<span class="tag b2b" title="Played ${esc(D.teams[o]?.abbr || "")} on ${D.games[prev[side]][1]}">Back-to-back</span>`;
       }
     }
-    const picks = { away: defaultStarters(D, away, isOut), home: defaultStarters(D, home, isOut) };
+    const picks = { away: defaultStarters(D, away), home: defaultStarters(D, home) };
 
     const render = async () => {
       const ctx = [D];  // this season only
