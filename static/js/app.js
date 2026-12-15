@@ -216,8 +216,12 @@
       ? [lab, "total", r => f(r), r => f(r)]
       : [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`];
     const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`];
-    const shareOf = (lab, f, t) => [lab, "of team", r => (r.ta === undefined ? "" : pct(f(r), r[t])),
-      r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`)];
+    // Team share: % of the team's FGA/FGM in his games, or in Totals view the counts "his/team's"
+    const shareOf = (lab, f, t) => tot
+      ? [lab, "his / team", r => (r.ta === undefined ? "" : `${f(r)}/${r[t]}`), r => (r.ta === undefined ? -1 : f(r)),
+         r => (r.ta === undefined ? "" : pct(f(r), r[t]))]
+      : [lab, "of team", r => (r.ta === undefined ? "" : pct(f(r), r[t])),
+         r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`)];
     // Team's first: % of games played, or the number of games ("Totals" view). Blank on team rows.
     const first = (lab, sub, k) => [lab, sub,
       r => (r.isTeam ? "" : tot ? r[k] : pct(r[k], firstDen(r))),
