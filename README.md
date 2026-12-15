@@ -2,8 +2,7 @@
 
 **Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
 
-NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats per player and team: shot mix (2s vs 3s), FG% / 2P% / 3P%,
-who takes and makes the team's first shot and first 3, and opening-tip results. Rebuilt every morning
+FG team share, the starting five's share of shots, and opening-tip results. Rebuilt every morning
 from ESPN play-by-play.
 
 ## Tabs
@@ -33,7 +32,6 @@ from ESPN play-by-play.
 | Possessions | All · First 10 · First 5 · First 1 (the team's first N possessions of the game) |
 | Show | Per Game · Totals (counts over the filtered games instead of per game; firsts as a count of games) |
 
-**First shot / first basket / first 3** use the team's first one of the game, as a % of games the player played.
 **PPG** is full-game points from the box score (not affected by the possessions filter). "Team share" is the player's share of the team's attempts or makes
 in the filter.
 

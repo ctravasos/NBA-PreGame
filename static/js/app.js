@@ -70,8 +70,7 @@
     const part = F.poss === "all" ? "the full game"
       : `each team's ${F.poss === "1" ? "first possession" : `first ${F.poss} possessions`} of the game`;
     const how = F.view === "total" ? "Totals" : "Per game";
-    const firsts = F.view === "total" ? "number of games" : "% of games played";
-    return `Shots in ${part}, over ${g}. ${how}. Team's first: who had the team's first shot / basket / 3 of the game (${firsts}). Points and minutes are the full game.`;
+    return `Shots in ${part}, over ${g}. ${how}. Points and minutes are the full game.`;
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -210,7 +209,7 @@
   /* Columns: [label, sub-label, value fn, sort key fn, title fn, cell class, group].
      Order (user spec): Team share (FGA, FGM) | FG (FGA, FGM, FG%) | 2PT (2PA, 2PM, 2P%) |
      3PT (3PA, 3PM, 3P%) | Games (GP, GS, PPG) | First (first shot / first 3). Counts are per game. */
-  function columns({ share = true, gs = true, firsts = true, starters = false } = {}) {
+  function columns({ share = true, gs = true, firsts = false, starters = false } = {}) {
     const tot = F.view === "total";
     const A = r => r.a2 + r.a3, M = r => r.m2 + r.m3;
     const firstDen = r => r.firstGames ?? r.gp;
