@@ -122,3 +122,12 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
 .injuries > div { background: var(--surface); border-radius: var(--radius); padding: 12px 14px; }
 .injuries ul { margin: 0; padding: 0; list-style: none; }
 .injuries li { padding: 3px 0; }
+
+/* Playoffs game log */
+.po-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.po-game { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--radius); padding: 6px 10px; font-weight: 600; }
+.po-game .logo { width: 18px; height: 18px; margin: 0 4px 0 0; }
+.po-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 6px; border-radius: 3px;
+  background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.po-kind.k2 { background: var(--accent); color: #111; }
+.po-kind.k4 { background: #3a6fd8; color: #fff; }

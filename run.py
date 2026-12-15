@@ -1,7 +1,6 @@
 """NBA Pregame Stats.
 
     python run.py update          refresh the current season's data
-    python run.py update --all    download / re-process every kept season (current + 2 back)
     python run.py build           render the static site into site/
     python run.py serve           preview site/ at http://localhost:8000
     python run.py validate        compare our possession counts with ESPN's (2026-27 on)

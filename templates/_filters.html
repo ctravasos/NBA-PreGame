@@ -10,14 +10,6 @@
     <button data-v="opp">vs Opponent</button>
     {% endif %}
   </div>
-  {% if opponent %}
-  <div class="seg opp-seasons" data-filter="oppSeasons" hidden>
-    <span class="seg-label">vs Opponent over</span>
-    <button data-v="1">This season</button>
-    <button data-v="2">Last 2 seasons</button>
-    <button data-v="3">Last 3 seasons</button>
-  </div>
-  {% endif %}
   <div class="seg" data-filter="poss">
     <span class="seg-label">Possessions</span>
     <button data-v="all">All</button>
@@ -25,10 +17,10 @@
     <button data-v="5">First 5</button>
     <button data-v="1">First 1</button>
   </div>
-  <div class="seg" data-filter="mode">
-    <span class="seg-label">Shots</span>
-    <button data-v="att">Attempted</button>
-    <button data-v="made">Made</button>
+  <div class="seg" data-filter="view">
+    <span class="seg-label">Show</span>
+    <button data-v="rate">Per game &amp; %</button>
+    <button data-v="total">Totals</button>
   </div>
 </div>
 <p class="filter-note" id="filter-note"></p>

@@ -5,7 +5,7 @@ games window (season / last 10 / last 5 / last 1 / vs an opponent), possessions 
 attempts-vs-makes without the build making a page for each.
 
   players: [[espn_id, name, pos, headshot, team_id], ...]      rows below refer to these by index
-  games:   [[espn_game_id, date, home_team_id, away_team_id], ...]
+  games:   [[espn_game_id, date, home_team_id, away_team_id, kind], ...]  (kind: see data.REG ... data.PLAYOFF)
   apps:    flat [game, player, team, starter, points, minutes] per player-game played
   shots:   flat [game, player, team, bucket, fga2, fgm2, fga3, fgm3] per player / game / bucket
            (bucket = the shooting team's possession of the game: 0 = 1st, 1 = 2nd-5th, 2 = 6th-10th, 3 = 11th+)
@@ -58,6 +58,8 @@ def season_json(season: int) -> dict:
     for i, r in games[games.home_id.isna()].iterrows():
         t = list(teams_in.get(r.game_id, [0, 0]))
         games.loc[i, ["home_id", "away_id"]] = (t + [0, 0])[:2]
+    kinds = pd.read_parquet(PROCESSED / f"games_{season}.parquet").set_index("game_id").kind
+    games["kind"] = games.game_id.map(kinds).fillna(0).astype(int)
     games = games.sort_values(["date", "game_id"]).reset_index(drop=True)
     gi = {g: i for i, g in enumerate(games.game_id)}
 
@@ -103,7 +105,7 @@ def season_json(season: int) -> dict:
                   for r in teams.itertuples()},
         "players": [[int(r.player_id), r.name, r.pos, r.headshot, int(r.team_id)]
                     for r in players.itertuples()],
-        "games": [[int(r.game_id), r.date, int(r.home_id), int(r.away_id)] for r in games.itertuples()],
+        "games": [[int(r.game_id), r.date, int(r.home_id), int(r.away_id), int(r.kind)] for r in games.itertuples()],
         "apps": app_rows, "shots": shot_rows, "firsts": first_rows, "gfirst": gfirst_rows, "tips": tip_rows,
     }
 

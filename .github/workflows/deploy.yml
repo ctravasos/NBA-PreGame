@@ -33,17 +33,18 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Past seasons never change: cache raw play-by-play / box scores so only the current season
-      # downloads each run. A new key per run saves new files; restore-keys picks up the latest.
+      # Cache data/ (incl. the NBA Cup knockout list, found once from ESPN's scoreboard) between runs;
+      # the current season's files are re-downloaded every run.
+      #      # downloads each run. A new key per run saves new files; restore-keys picks up the latest.
       - uses: actions/cache@v4
         with:
-          path: data/raw
+          path: data
           key: raw-${{ github.run_id }}
           restore-keys: raw-
 
       # Works out the current season from the date (a new season takes over once its first games are
-      # in ESPN's data), keeps the 5 most recent and deletes older files, so the cache doesn't grow
-      - run: python run.py update --all
+      # in ESPN's data) and deletes older seasons' files
+      - run: python run.py update
       - run: python run.py build
         env:
           # Pages serves project repos at /<repo>/; a <user>.github.io repo or custom domain is served at /

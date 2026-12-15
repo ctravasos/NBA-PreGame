@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Playoffs · NBA Pregame Stats{% endblock %}
+{% block page %}playoffs{% endblock %}
+{% block body_attrs %}data-scope="playoffs"{% endblock %}
+{% block content %}
+<h1>Playoffs</h1>
+<p class="hint">Elimination games only: NBA Cup knockout rounds and final, play-in, and the playoffs. The other tabs are
+  regular season (Cup quarterfinals and semifinals count there too, as they do officially).</p>
+<h2>Games</h2>
+<div class="po-games" id="playoff-games"></div>
+{% include "_filters.html" %}
+<h2>Teams</h2>
+<div class="table-wrap"><table class="stats" id="teams-table"></table></div>
+<h2>Players</h2>
+<div class="list-tools"><select id="team-select"><option value="">All teams</option></select></div>
+<div class="table-wrap"><table class="stats" id="players-all"></table></div>
+<h2>Tip-offs</h2>
+<div class="table-wrap"><table class="stats" id="jumpers-table"></table></div>
+{% endblock %}

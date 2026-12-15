@@ -7,8 +7,8 @@ PROCESSED = ROOT / "data" / "processed"
 SITE = ROOT / "site"
 
 # ESPN labels seasons by the year they end: 2027 = the 2026-27 season.
-# The tabs show the current season; older seasons are only used for the "vs opponent" sample on matchups.
-N_SEASONS = 3
+# The site is this season only; older files are deleted on update.
+N_SEASONS = 1
 
 # Possession buckets: a shot on a team's 1st possession, 2nd-5th, 6th-10th, or 11th and later.
 # The site's "First 1 / 5 / 10 / All" filter adds buckets up: First 5 = buckets 0+1, etc.

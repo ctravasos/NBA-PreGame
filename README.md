@@ -10,9 +10,12 @@ from ESPN play-by-play.
 
 - **Today's Games**: yesterday / today / tomorrow. Each game opens a matchup page with tip-off cards (team tip
   win %, likely jumper, his record, last 5 and the head-to-head between the two jumpers), both teams' player tables,
-  and injuries. Only matchup pages have the **vs Opponent** filter (this season, or the last 2 or 3 seasons).
+  and injuries. Only matchup pages have the **vs Opponent** filter (this season's games against that team).
 - **Teams**: every team's totals over the filtered games (no firsts), A to Z; click through for the team's players and jumpers.
 - **Players**: every player in the league, sorted by minutes per game, with search, team and minimum-games filters, plus the tip-off board.
+- **Playoffs**: elimination games only: NBA Cup knockout rounds and final, play-in and playoffs. It has a game log plus the same
+  team, player and tip-off tables. The other tabs are regular season. The Cup quarterfinals and semifinals also count there,
+  as they do officially; the Cup final doesn't.
 
 ## Filters (every page, remembered between pages)
 
@@ -20,7 +23,7 @@ from ESPN play-by-play.
 |---|---|
 | Games | Season · Last 10 · Last 5 · Last 1 (· vs Opponent on matchups) |
 | Possessions | All · First 10 · First 5 · First 1 (the team's first N possessions of the game) |
-| Shots | Attempted · Made |
+| Show | Per game & % · Totals (counts over the filtered games instead of per game; firsts as a count of games) |
 
 **First shot / first basket / first 3** use the team's first one of the game, as a % of games the player played.
 **PPG** is full-game points from the box score (not affected by the possessions filter). "Team share" is the player's share of the team's attempts or makes
@@ -33,17 +36,19 @@ in the filter.
   ESPN's own `possession_number` (2026-27 on) for 99.7% of shots, and 100% within the first 10 possessions.
   Run `python run.py validate` to recheck.
 - **Opening tip**: the first jump ball of each game. The jumper on the team that gains possession gets the win.
-- **2 vs 3**: same method as nba-shot-mix (ESPN's `points_attempted`, with an inferred value for older seasons).
-- The build writes one compact JSON file per season (`site/data/season-YYYY.json`) and every number is computed
-  in the browser ([static/js/app.js](static/js/app.js)), so every filter combination is available. Older seasons
-  only load when you pick vs Opponent.
-- Regular season only. The current season plus 2 back are kept.
+- **2 vs 3**: ESPN's `points_attempted` (same method as nba-shot-mix).
+- **Team share** = the player's FGA (or FGM) ÷ his team's FGA (or FGM) in the games he played, within the possessions filter.
+- **Game kinds**: play-in and playoff games are labelled in ESPN's data. NBA Cup knockout games are filed as regular season,
+  so they're identified from the scoreboard's game notes (saved in `data/processed/cup_YYYY.json` once the final is played).
+- The build writes one compact JSON file (`site/data/season-YYYY.json`) and every number is computed in the browser
+  ([static/js/app.js](static/js/app.js)), so every filter combination is available.
+- This season only: older seasons' files are deleted on update.
 
 ## Running locally
 
 ```bash
 pip install -r requirements.txt
-python run.py update --all   # first run: 3 seasons of play-by-play
+python run.py update         # this season's play-by-play and box scores
 python run.py build
 python run.py serve          # http://localhost:8000
 ```

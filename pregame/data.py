@@ -5,6 +5,7 @@
                   of the game and from the start of the half)
   apps_{season}:  every player-game played, with points and minutes (games played, last-N windows, PPG, MPG)
   tips_{season}:  the opening tip of every game: both jumpers and which team got the ball
+  games_{season}: every game's kind (regular season, NBA Cup knockout, Cup final, play-in, playoffs)
 
 Possessions are counted from the play-by-play, not taken from ESPN's possession_number (that column
 only exists from 2026-27 on). Each event says which team has the ball: shots, free throws, turnovers
@@ -13,6 +14,9 @@ that team. A new possession starts whenever the team with the ball changes, and 
 Fouls, timeouts, subs, technical free throws etc. don't say who has the ball and are skipped.
 Checked against ESPN's possession_number on 2026-27 (see validate()).
 """
+import json
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
@@ -21,7 +25,11 @@ import requests
 from .config import N_SEASONS, PROCESSED, RAW, latest_possible_season
 
 RELEASES = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download"
-REGULAR_SEASON = 2
+REGULAR_SEASON, PLAYOFFS, PLAY_IN = 2, 3, 5
+# Game kinds written to games_{season}. The site's regular tabs use REG + CUP_KO (Cup quarter/semifinals
+# count as regular-season games); the Playoffs tab uses CUP_KO, CUP_FINAL, PLAY_IN_GAME and PLAYOFF.
+REG, CUP_KO, CUP_FINAL, PLAY_IN_GAME, PLAYOFF = 0, 1, 2, 3, 4
+SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={date}"
 PBP_COLS = ["game_id", "season_type", "game_play_number", "period_number", "type_text", "shooting_play",
             "points_attempted", "scoring_play", "score_value", "team_id", "athlete_id_1", "athlete_id_2",
             "athlete_id_3", "home_team_id", "away_team_id", "game_date", "text", "coordinate_x_raw",
@@ -95,12 +103,39 @@ def load_pbp(season: int) -> pd.DataFrame:
     for c in PBP_COLS:
         if c not in pbp:
             pbp[c] = np.nan
-    pbp = pbp[pbp.season_type == REGULAR_SEASON]
+    pbp = pbp[pbp.season_type.isin([REGULAR_SEASON, PLAYOFFS, PLAY_IN])]
     # All-Star / Rising Stars games are tagged regular season: keep games between real teams only
-    counts = pd.concat([pbp.drop_duplicates("game_id")[c] for c in ("home_team_id", "away_team_id")]).value_counts()
+    reg = pbp[pbp.season_type == REGULAR_SEASON].drop_duplicates("game_id")
+    counts = pd.concat([reg[c] for c in ("home_team_id", "away_team_id")]).value_counts()
     real = set(counts[counts >= 10].index) if counts.max() >= 10 else set(counts.index)
     pbp = pbp[pbp.home_team_id.isin(real) & pbp.away_team_id.isin(real)]
     return pbp.sort_values(["game_id", "game_play_number"]).reset_index(drop=True)  # sequence_number isn't chronological
+
+
+def cup_knockouts(season: int) -> dict[int, int]:
+    """ESPN game id -> CUP_KO / CUP_FINAL for the NBA Cup knockout rounds. They're filed as regular-season
+    games in the play-by-play; only the scoreboard's game notes ("NBA Cup - Quarterfinals" / "Semifinals" /
+    "NBA Cup Championship") say which they are. Knockouts are played in December. Saved once the final is
+    found, so later updates don't re-check."""
+    cache = PROCESSED / f"cup_{season}.json"
+    if cache.exists():
+        return {int(k): v for k, v in json.loads(cache.read_text()).items()}
+    found: dict[int, int] = {}
+    day, last = date(season - 1, 12, 1), min(date(season - 1, 12, 23), date.today())
+    while day <= last:
+        try:
+            events = requests.get(SCOREBOARD.format(date=day.strftime("%Y%m%d")), timeout=20).json().get("events", [])
+        except (requests.RequestException, ValueError):
+            events = []
+        for e in events:
+            notes = " ".join(n.get("headline") or "" for n in e["competitions"][0].get("notes", []))
+            if "NBA Cup" in notes and ("final" in notes.lower() or "Championship" in notes):
+                found[int(e["id"])] = CUP_FINAL if "Championship" in notes else CUP_KO
+        day += timedelta(days=1)
+    if CUP_FINAL in found.values():
+        PROCESSED.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(found))
+    return found
 
 
 def ball_team(pbp: pd.DataFrame, is_fga: pd.Series) -> pd.Series:
@@ -182,6 +217,13 @@ def extract_season(season: int) -> None:
     tips["team_b"] = [team_of.get((g, a)) for g, a in zip(tips.game_id, tips.jumper_b)]
     tips.to_parquet(PROCESSED / f"tips_{season}.parquet", index=False)
 
+    games = pbp.drop_duplicates("game_id")[["game_id", "season_type"]].copy()
+    cup = cup_knockouts(season)
+    games["kind"] = np.select([games.season_type == PLAYOFFS, games.season_type == PLAY_IN],
+                              [PLAYOFF, PLAY_IN_GAME], REG)
+    games.loc[games.game_id.isin(cup), "kind"] = games.game_id.map(cup)
+    games[["game_id", "kind"]].astype(int).to_parquet(PROCESSED / f"games_{season}.parquet", index=False)
+
     mins = pd.to_numeric(box.minutes, errors="coerce").fillna(0)
     played = box[(mins > 0) & ~box.did_not_play.fillna(False).astype(bool)]
     apps = pd.DataFrame({"game_id": played.game_id.astype(int), "date": played.game_date.astype(str).str[:10],
@@ -201,7 +243,9 @@ def extract_season(season: int) -> None:
         ["team_id", "team_abbreviation", "team_display_name", "team_color", "team_logo"]]
     teams.columns = ["team_id", "abbr", "name", "color", "logo"]
     teams.to_parquet(PROCESSED / f"teams_{season}.parquet", index=False)
-    print(f"  {season}: {shots.game_id.nunique()} games, {len(shots)} FGA, {len(tips)} opening tips")
+    k = games.kind.value_counts()
+    print(f"  {season}: {shots.game_id.nunique()} games ({k.get(CUP_KO, 0)} Cup knockout, {k.get(CUP_FINAL, 0)} Cup final, "
+          f"{k.get(PLAY_IN_GAME, 0)} play-in, {k.get(PLAYOFF, 0)} playoff), {len(shots)} FGA, {len(tips)} opening tips")
 
 
 def validate(season: int) -> None:

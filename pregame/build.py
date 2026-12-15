@@ -32,16 +32,14 @@ def build() -> None:
     if SITE.exists():
         shutil.rmtree(SITE)
     shutil.copytree(ROOT / "static", SITE / "static")
-    all_seasons = seasons()
-    current = all_seasons[-1]
-    for s in all_seasons:
-        kb = export.write(s, SITE / "data" / f"season-{s}.json") // 1024
-        print(f"  data {season_label(s)}: {kb} KB")
+    current = seasons()[-1]  # this season only
+    kb = export.write(current, SITE / "data" / f"season-{current}.json") // 1024
+    print(f"  data {season_label(current)}: {kb} KB")
 
     now = datetime.now(EASTERN)
     base = os.environ.get("SITE_BASE", "").rstrip("/")
     common = {"base": base, "updated": now.strftime("%b %d, %I:%M %p ET"), "build_id": now.strftime("%Y%m%d%H%M"),
-              "season": current, "season_label": season_label(current), "seasons": all_seasons}
+              "season": current, "season_label": season_label(current), "seasons": [current]}
 
     teams = pd.read_parquet(PROCESSED / f"teams_{current}.parquet").sort_values("name")
     days = today.slate()
@@ -57,4 +55,5 @@ def build() -> None:
         write(f"teams/{t.abbr}", "team.html", active="teams", team={"id": int(t.team_id), "abbr": t.abbr,
                                                                     "name": t.name, "logo": t.logo}, **common)
     write("players", "players.html", active="players", **common)
+    write("playoffs", "playoffs.html", active="playoffs", **common)
     print(f"  {n} games over 3 days, {len(teams)} team pages -> {SITE}")

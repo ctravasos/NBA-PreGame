@@ -6,7 +6,7 @@
      games: season | 10 | 5 | 1 | opp   (team pages: the team's last N games; Players tab: the player's
                                          last N games played; opp: games vs today's opponent, game page only)
      poss:  all | 10 | 5 | 1            (the team's first N possessions of the game)
-     mode:  att | made                  (shot counts and "firsts" use attempts or makes)
+     view:  rate | total                (per game and % of games, or totals over the filtered games)
 */
 (function () {
   "use strict";
@@ -22,19 +22,27 @@
     return cache[season];
   }
 
+  // Game sets: the regular tabs vs the Playoffs tab (body data-scope="playoffs").
+  // Kinds (pregame/data.py): 0 regular, 1 Cup quarter/semifinal, 2 Cup final, 3 play-in, 4 playoffs.
+  const KIND_LABEL = ["Regular season", "NBA Cup", "NBA Cup final", "Play-in", "Playoffs"];
+  const SCOPE = document.body?.dataset.scope === "playoffs" ? "playoffs" : "regular";
+  const inScope = kind => (SCOPE === "playoffs" ? kind >= 1 : kind <= 1);
+
   function index(D) {
     const nG = D.games.length;
-    D.home = new Int32Array(nG); D.away = new Int32Array(nG);
-    D.games.forEach((g, i) => { D.home[i] = g[2]; D.away[i] = g[3]; });
+    D.home = new Int32Array(nG); D.away = new Int32Array(nG); D.kind = new Int8Array(nG);
+    D.on = new Uint8Array(nG);        // 1 if the game is in this page's set
+    D.games.forEach((g, i) => { D.home[i] = g[2]; D.away[i] = g[3]; D.kind[i] = g[4] || 0; D.on[i] = inScope(D.kind[i]) ? 1 : 0; });
     D.espn = D.players.map(p => p[0]);
     D.byEspn = new Map(D.espn.map((e, i) => [e, i]));
     D.teamGames = {};                 // team id -> game indexes, oldest first
-    for (let g = 0; g < nG; g++) for (const t of [D.home[g], D.away[g]]) (D.teamGames[t] ||= []).push(g);
+    for (let g = 0; g < nG; g++) if (D.on[g]) for (const t of [D.home[g], D.away[g]]) (D.teamGames[t] ||= []).push(g);
     D.playerGames = new Map();        // player index -> game indexes played, oldest first
     D.roster = {};                    // team id -> Set of player indexes who played for it
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) {
       const g = A[i], p = A[i + 1], t = A[i + 2];
+      if (!D.on[g]) continue;
       if (!D.playerGames.has(p)) D.playerGames.set(p, []);
       D.playerGames.get(p).push(g);
       (D.roster[t] ||= new Set()).add(p);
@@ -47,19 +55,20 @@
   const lastN = (arr, n) => (n === "season" ? arr : arr.slice(-n));
 
   // ---------------------------------------------------------------- filters
-  const DEFAULTS = { games: "season", oppSeasons: "1", poss: "all", mode: "att" };
+  const DEFAULTS = { games: "season", poss: "all", view: "rate" };
   const F = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("pg-filters") || "{}"));
-  delete F.half;  // the half filter was removed
+  delete F.half; delete F.mode; delete F.oppSeasons;  // removed filters
   const num = v => (v === "season" || v === "all" || v === "opp" ? v : +v);
   const maxBucket = () => ({ 1: 0, 5: 1, 10: 2, all: 3 }[F.poss]);
 
   function describe() {
     const g = { season: "the whole season", 10: "the last 10 games", 5: "the last 5 games", 1: "the last game",
-                opp: `games vs the opponent (${F.oppSeasons === "1" ? "this season" : "last " + F.oppSeasons + " seasons"})` }[F.games];
+                opp: "this season's games vs the opponent" }[F.games];
     const part = F.poss === "all" ? "the full game"
       : `each team's ${F.poss === "1" ? "first possession" : `first ${F.poss} possessions`} of the game`;
-    const first = F.mode === "att" ? "first shot / first 3 attempted" : "first basket / first 3 made";
-    return `Shots in ${part}, over ${g}. ${cap(first)}: who had the team's first of the game (% of games played). PPG is the full game.`;
+    const how = F.view === "total" ? "Totals" : "Per game";
+    const firsts = F.view === "total" ? "number of games" : "% of games played";
+    return `Shots in ${part}, over ${g}. ${how}. Team's first: who had the team's first shot / basket / 3 of the game (${firsts}). Points and minutes are the full game.`;
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -72,8 +81,6 @@
         const key = seg.dataset.filter;
         seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(F[key])));
       });
-      const os = bar.querySelector(".opp-seasons");
-      if (os) os.hidden = F.games !== "opp";
       const note = document.getElementById("filter-note");
       if (note) note.textContent = describe();
     };
@@ -99,7 +106,7 @@
       return out.get(e);
     };
     for (let i = 0; i < S.length; i += SHOT_W) {
-      if (S[i + 3] > mb) continue;
+      if (S[i + 3] > mb || !D.on[S[i]]) continue;
       const g = S[i], p = S[i + 1], t = S[i + 2];
       const k = g * 100000 + t;
       let tt = teamTot.get(k);
@@ -112,7 +119,7 @@
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) {
       const g = A[i], p = A[i + 1], t = A[i + 2];
-      if (!keep(g, t, p)) continue;
+      if (!D.on[g] || !keep(g, t, p)) continue;
       const r = get(D.espn[p]);
       r.gp++; r.gs += A[i + 3]; r.pts += A[i + 4]; r.min += A[i + 5];
       const tt = teamTot.get(g * 100000 + t);
@@ -121,6 +128,7 @@
     const Fs = D.firsts;
     for (let i = 0; i < Fs.length; i += FIRST_W) {
       const g = Fs[i], t = Fs[i + 1];
+      if (!D.on[g]) continue;
       ["fa", "fm", "f3a", "f3m"].forEach((key, j) => {
         const p = Fs[i + 2 + j];
         if (p >= 0 && keep(g, t, p)) get(D.espn[p])[key]++;
@@ -170,7 +178,7 @@
     const T = D.tips;
     for (let i = 0; i < T.length; i += TIP_W) {
       const g = T[i], won = T[i + 5];
-      if (!won) continue;
+      if (!won || !D.on[g]) continue;
       for (const [p, t] of [[T[i + 1], T[i + 2]], [T[i + 3], T[i + 4]]]) {
         if (!keepTip(g, t, p)) continue;
         const e = D.espn[p];
@@ -199,32 +207,35 @@
   /* Columns: [label, sub-label, value fn, sort key fn, title fn, cell class, group].
      Order (user spec): Team share (FGA, FGM) | FG (FGA, FGM, FG%) | 2PT (2PA, 2PM, 2P%) |
      3PT (3PA, 3PM, 3P%) | Games (GP, GS, PPG) | First (first shot / first 3). Counts are per game. */
-  function columns({ share = true, gs = true, firsts = true, totals = false } = {}) {
-    const att = F.mode === "att";
+  function columns({ share = true, gs = true, firsts = true } = {}) {
+    const tot = F.view === "total";
     const A = r => r.a2 + r.a3, M = r => r.m2 + r.m3;
-    const fShot = att ? "fa" : "fm", f3 = att ? "f3a" : "f3m";
     const firstDen = r => r.firstGames ?? r.gp;
-    // Per-game counts, or raw totals over the filtered games (Teams tab)
-    const pg = totals
-      ? (lab, f) => [lab, "total", r => f(r), r => f(r)]
-      : (lab, f) => [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`];
+    // Counts: per game, or totals over the filtered games ("Totals" view)
+    const cnt = (lab, f) => tot
+      ? [lab, "total", r => f(r), r => f(r)]
+      : [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`];
     const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`];
-    const shareOf = (lab, f, tot) => [lab, "", r => (r.ta === undefined ? "" : pct(f(r), r[tot])),
-      r => (r[tot] ? f(r) / r[tot] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[tot]}`)];
+    const shareOf = (lab, f, t) => [lab, "of team", r => (r.ta === undefined ? "" : pct(f(r), r[t])),
+      r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`)];
+    // Team's first: % of games played, or the number of games ("Totals" view). Blank on team rows.
+    const first = (lab, sub, k) => [lab, sub,
+      r => (r.isTeam ? "" : tot ? r[k] : pct(r[k], firstDen(r))),
+      r => (r.isTeam ? -1 : tot ? r[k] : firstDen(r) ? r[k] / firstDen(r) : -1),
+      r => (r.isTeam ? "" : `${r[k]} of ${firstDen(r)} games`), "first"];
     const g = (group, cols) => cols.map(c => { c[5] = c[5] || ""; c[6] = group; return c; });
     return [
       ...(share ? g("Team share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
-      ...g("Field goals", [pg("FGA", A), pg("FGM", M), rate("FG%", M, A)]),
-      ...g("2-pointers", [pg("2PA", r => r.a2), pg("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
-      ...g("3-pointers", [pg("3PA", r => r.a3), pg("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
-      ...g("Games", [["GP", "", r => r.gp, r => r.gp], ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
-        ["MPG", "", r => (r.isTeam ? "" : per(r.min, r.gp)), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]] : []),
-        totals ? ["PTS", "total", r => r.pts, r => r.pts] : ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
-      ...(!firsts ? [] : g("Team's first", [
-        [att ? "Shot" : "Basket", att ? "attempted" : "made", r => (r.isTeam ? "" : pct(r[fShot], firstDen(r))), r => (firstDen(r) ? r[fShot] / firstDen(r) : -1),
-          r => (r.isTeam ? "" : `${r[fShot]} of ${firstDen(r)} games`), "first"],
-        [att ? "3 att" : "3 made", "", r => (r.isTeam ? "" : pct(r[f3], firstDen(r))), r => (firstDen(r) ? r[f3] / firstDen(r) : -1),
-          r => (r.isTeam ? "" : `${r[f3]} of ${firstDen(r)} games`), "first"]])),
+      ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A)]),
+      ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
+      ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
+      ...g("Games", [["GP", "", r => r.gp, r => r.gp],
+        ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
+                  tot ? ["MIN", "total", r => (r.isTeam ? "" : r.min), r => (r.isTeam ? -1 : r.min)]
+                      : ["MPG", "", r => (r.isTeam ? "" : per(r.min, r.gp)), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]] : []),
+        tot ? ["PTS", "total", r => r.pts, r => r.pts] : ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
+      ...(!firsts ? [] : g("Team's first", [first("Shot", "attempted", "fa"), first("Basket", "made", "fm"),
+                                            first("3", "attempted", "f3a"), first("3", "made", "f3m")])),
     ];
   }
 
@@ -235,6 +246,8 @@
     // Sort by a column key "group|label" (survives the Attempted/Made label swap) or "name"
     const key = c => `${c[6] || ""}|${c[0]}`;
     const state = el._sort || (el._sort = { col: opts.sortBy ?? "Games|MPG", dir: opts.sortBy === "name" ? 1 : -1 });
+    const alias = { "Games|MPG": "Games|MIN", "Games|MIN": "Games|MPG", "Games|PPG": "Games|PTS", "Games|PTS": "Games|PPG" };
+    if (!cols.some(c => key(c) === state.col) && alias[state.col]) state.col = alias[state.col];
     const ci = cols.findIndex(c => key(c) === state.col);
     const sorted = rows.filter(r => !r.pin).sort((a, b) => {
       if (ci < 0) return (a.sortName || "").localeCompare(b.sortName || "") * (state.col === "name" ? state.dir : 1);
@@ -290,12 +303,7 @@
     const D = await load(PG.season);
 
     const render = async () => {
-      let seasons = [PG.season];
-      if (F.games === "opp") {
-        seasons = PG.seasons.slice(-(+F.oppSeasons));
-        await Promise.all(seasons.map(load));
-      }
-      const ctx = seasons.map(s => loaded[s]);
+      const ctx = [D];  // this season only
 
       // Tip-off: each team's record in the window, its likely jumper (most jumps in its last 10 games,
       // skipping anyone listed Out), and the head-to-head between the two likely jumpers.
@@ -341,7 +349,7 @@
           const T = d.tips;
           for (let i = 0; i < T.length; i += TIP_W) {
             const a = d.espn[T[i + 1]], b = d.espn[T[i + 3]];
-            if (!T[i + 5] || !((a === ja && b === jh) || (a === jh && b === ja))) continue;
+            if (!T[i + 5] || !d.on[T[i]] || !((a === ja && b === jh) || (a === jh && b === ja))) continue;
             n++;
             const jaTeam = a === ja ? T[i + 2] : T[i + 4];
             if (T[i + 5] === jaTeam) w++;
@@ -350,7 +358,7 @@
         h2h = `<div class="tip-card h2h"><div class="tc-head">Head to head</div>
           <div class="tc-big">${n ? `${w}–${n - w}` : "–"}</div>
           <div class="muted">${esc(playerInfo(ja)[1])} vs ${esc(playerInfo(jh)[1])}${n ? "" : ": never jumped against each other"}</div>
-          <div class="muted small">Seasons loaded: ${Object.keys(loaded).map(s => (s - 1) + "-" + String(s).slice(2)).join(", ")}${F.games === "opp" ? "" : " (pick vs Opponent to add older seasons)"}</div></div>`;
+          <div class="muted small">This season</div></div>`;
       }
       document.getElementById("tip-cards").innerHTML = cards[0] + h2h + cards[1];
 
@@ -361,7 +369,7 @@
         const teamTot = emptyTeam();
         for (const d of ctx) {
           if (F.games === "opp") {
-            // vs Opponent: the player's games against that team, whoever he played for
+            // vs Opponent: the player's games against that team this season, whoever he played for
             playerStats(d, (g, t, p) => roster.has(d.espn[p]) && oppOf(d, g, t) === opp, stats);
             teamStats(d, team, (d.teamGames[team] || []).filter(g => oppOf(d, g, team) === opp), teamTot);
           } else {
@@ -377,8 +385,7 @@
         }).filter(r => r.stats.gp > 0 || r.out);
         const live = rows.filter(r => !r.out), outs = rows.filter(r => r.out);
         const tm = D.teams[team];
-        live.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>
-          <span class="pos">per game</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
+        live.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
         table(document.getElementById(`players-${side}`), live, { tail: outs.sort((a, b) => b.stats.gp - a.stats.gp) });
       }
     };
@@ -393,8 +400,10 @@
         const s = teamStats(D, t, lastN(D.teamGames[t], num(F.games)));
         return { name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...s, gs: "" } };
       });
-      const cols = columns({ share: false, gs: false, firsts: false, totals: true });
-      cols.push(["Won", "", r => pct(r.tipWins, r.tips), r => (r.tips ? r.tipWins / r.tips : -1), r => `${r.tipWins} of ${r.tips}`, "", "Tip-offs"]);
+      const cols = columns({ share: false, gs: false, firsts: false });
+      cols.push(F.view === "total"
+        ? ["Won", "of tips", r => `${r.tipWins}/${r.tips}`, r => r.tipWins, null, "", "Tip-offs"]
+        : ["Won", "", r => pct(r.tipWins, r.tips), r => (r.tips ? r.tipWins / r.tips : -1), r => `${r.tipWins} of ${r.tips}`, "", "Tip-offs"]);
       table(document.getElementById("teams-table"), rows, { cols, nameLabel: "Team", sortBy: "name" });
     };
     initFilters(render);
@@ -411,8 +420,7 @@
       const teamTot = teamStats(D, team, games);
       const rows = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({ name: nameCell(e), stats: s }));
       const tm = D.teams[team];
-      rows.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>
-        <span class="pos">per game</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
+      rows.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
       table(document.getElementById("players-team"), rows);
 
       const jumpers = jumperStats(D, (g, t) => t === team && set.has(g));
@@ -420,6 +428,44 @@
         <div class="tc-big">${pct(teamTot.tipWins, teamTot.tips)}</div><div class="muted">won · ${teamTot.tipWins} of ${teamTot.tips}</div></div>`;
       jumperTable(D, document.getElementById("jumpers-table"), [...jumpers.values()]);
     };
+    initFilters(render);
+    render();
+  }
+
+  async function pagePlayoffs() {
+    const D = await load(PG.season);
+    const log = document.getElementById("playoff-games");
+    const games = D.games.map((g, i) => i).filter(i => D.on[i]);
+    log.innerHTML = games.length
+      ? games.slice().reverse().map(i => {
+          const [, date, home, away] = D.games[i];
+          const t = id => D.teams[id] || { abbr: "?", logo: "" };
+          return `<div class="po-game"><span class="po-kind k${D.kind[i]}">${KIND_LABEL[D.kind[i]]}</span>
+            <span class="muted">${date}</span>
+            <span><img class="logo" src="${esc(t(away).logo)}" alt="">${esc(t(away).abbr)} @ <img class="logo" src="${esc(t(home).logo)}" alt="">${esc(t(home).abbr)}</span></div>`;
+        }).join("")
+      : `<p class="muted">No playoff games yet this season.</p>`;
+    const sel = document.getElementById("team-select");
+    Object.keys(D.teamGames).map(Number).sort((a, b) => D.teams[a].name.localeCompare(D.teams[b].name))
+      .forEach(id => sel.insertAdjacentHTML("beforeend", `<option value="${id}">${esc(D.teams[id].name)}</option>`));
+    const render = () => {
+      // Teams that played in the set
+      const trows = Object.keys(D.teamGames).map(Number).map(t => ({
+        name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...teamStats(D, t, lastN(D.teamGames[t], num(F.games))), gs: "" } }));
+      const cols = columns({ share: false, gs: false, firsts: false });
+      table(document.getElementById("teams-table"), trows, { cols, nameLabel: "Team", sortBy: "name" });
+      // Players: each player's last N games in the set
+      const n = num(F.games), team = +sel.value;
+      const recent = new Map();
+      for (const [p, gs] of D.playerGames) recent.set(p, new Set(lastN(gs, n)));
+      const stats = playerStats(D, (g, t, p) => recent.get(p)?.has(g) && (!team || t === team));
+      const prow = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({
+        name: nameCell(e, ` <span class="pos">${esc(D.teams[D.players[D.byEspn.get(e)][4]]?.abbr || "")}</span>`), stats: s }));
+      table(document.getElementById("players-all"), prow);
+      jumperTable(D, document.getElementById("jumpers-table"),
+        [...jumperStats(D, (g, t) => !team || t === team).values()]);
+    };
+    sel.addEventListener("input", render);
     initFilters(render);
     render();
   }
@@ -487,6 +533,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     localTimes();
     const page = document.body.dataset.page;
-    ({ game: pageGame, teams: pageTeams, team: pageTeam, players: pagePlayers }[page] || (() => {}))();
+    ({ game: pageGame, teams: pageTeams, team: pageTeam, players: pagePlayers, playoffs: pagePlayoffs }[page] || (() => {}))();
   });
 })();
