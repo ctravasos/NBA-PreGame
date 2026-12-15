@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}{{ lg.name }} Pregame Stats{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%231E232B'/><g fill='none' stroke='%23F26B1D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21V3h18v18'/><path d='M3.5 21v-5.5a8.5 8.5 0 0 1 17 0V21'/><path d='M9 21v-6.5h6V21'/></g></svg>" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%231E232B'/><path d='M3 22v-8a9 9 0 0 1 18 0v8' fill='none' stroke='%23F26B1D' stroke-width='2.2' stroke-linecap='round'/><rect x='8.5' y='13' width='7' height='9' fill='%23F26B1D'/></svg>" />
   <link rel="stylesheet" href="{{ base }}/static/css/main.css?v={{ build_id }}" />
   <script>window.PG = {base: "{{ base }}", home: "{{ home }}", league: "{{ lg.key }}", season: {{ season }}, seasons: [{{ season }}]};</script>
   <script src="{{ base }}/static/js/app.js?v={{ build_id }}" defer></script>
 </head>
 <body data-page="{% block page %}{% endblock %}" {% block body_attrs %}{% endblock %}>
 <nav class="navbar">
-  <a href="{{ home }}" class="nav-logo"><svg class="court" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#F26B1D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V3h18v18"/><path d="M3.5 21v-5.5a8.5 8.5 0 0 1 17 0V21"/><path d="M9 21v-6.5h6V21"/></g></svg>Pregame Stats</a>
+  <a href="{{ home }}" class="nav-logo"><svg class="court" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22v-8a9 9 0 0 1 18 0v8" fill="none" stroke="#F26B1D" stroke-width="2.2" stroke-linecap="round"/><rect x="8.5" y="13" width="7" height="9" fill="#F26B1D"/></svg>Pregame Stats</a>
   <div class="league-switch">
     {% for L in leagues %}
     <a href="{{ base }}/{{ L.url_prefix }}" class="{{ 'on' if L.key == lg.key }}">{{ L.name }}</a>
