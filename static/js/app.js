@@ -241,7 +241,8 @@
       ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
       ...g("Games", [["GP", "", r => r.gp, r => r.gp],
         ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
-                  tot ? ["MIN", "total", r => (r.isTeam ? "" : r.min), r => (r.isTeam ? -1 : r.min)]
+                  // Total minutes, but ranked by minutes per game so Totals keeps the Per Game order
+                  tot ? ["MIN", "total", r => (r.isTeam ? "" : r.min), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]
                       : ["MPG", "", r => (r.isTeam ? "" : per(r.min, r.gp)), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]] : []),
         tot ? ["PTS", "total", r => r.pts, r => r.pts] : ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
       ...(!firsts ? [] : g("Team's first", [first("Shot", "attempted", "fa"), first("Basket", "made", "fm"),
