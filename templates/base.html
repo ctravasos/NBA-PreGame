@@ -3,20 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}NBA Pregame Stats{% endblock %}</title>
+  <title>{% block title %}{{ lg.name }} Pregame Stats{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='%23F26B1D'/><path d='M2 12h20M12 2v20M5 5c4 4 4 10 0 14M19 5c-4 4-4 10 0 14' stroke='%23111' stroke-width='1.4' fill='none'/></svg>" />
   <link rel="stylesheet" href="{{ base }}/static/css/main.css?v={{ build_id }}" />
-  <script>window.PG = {base: "{{ base }}", season: {{ season }}, seasons: {{ seasons | tojson_attr }}};</script>
+  <script>window.PG = {base: "{{ base }}", home: "{{ home }}", league: "{{ lg.key }}", season: {{ season }}, seasons: [{{ season }}]};</script>
   <script src="{{ base }}/static/js/app.js?v={{ build_id }}" defer></script>
 </head>
 <body data-page="{% block page %}{% endblock %}" {% block body_attrs %}{% endblock %}>
 <nav class="navbar">
-  <a href="{{ base }}/" class="nav-logo"><span class="ball"></span>Pregame Stats</a>
+  <a href="{{ home }}" class="nav-logo"><span class="ball"></span>Pregame Stats</a>
+  <div class="league-switch">
+    {% for L in leagues %}
+    <a href="{{ base }}/{{ L.url_prefix }}" class="{{ 'on' if L.key == lg.key }}">{{ L.name }}</a>
+    {% endfor %}
+  </div>
   <div class="nav-tabs">
-    <a href="{{ base }}/" class="nav-tab {{ 'active' if active == 'today' }}">Today's Games</a>
-    <a href="{{ base }}/teams/" class="nav-tab {{ 'active' if active == 'teams' }}">Teams</a>
-    <a href="{{ base }}/players/" class="nav-tab {{ 'active' if active == 'players' }}">Players</a>
-    <a href="{{ base }}/playoffs/" class="nav-tab {{ 'active' if active == 'playoffs' }}">Playoffs</a>
+    <a href="{{ home }}" class="nav-tab {{ 'active' if active == 'today' }}">Today's Games</a>
+    <a href="{{ home }}teams/" class="nav-tab {{ 'active' if active == 'teams' }}">Teams</a>
+    <a href="{{ home }}players/" class="nav-tab {{ 'active' if active == 'players' }}">Players</a>
+    <a href="{{ home }}playoffs/" class="nav-tab {{ 'active' if active == 'playoffs' }}">Playoffs</a>
   </div>
   <div class="nav-refresh"><span>{{ season_label }} · Updated</span> {{ updated }}</div>
 </nav>

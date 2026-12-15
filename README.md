@@ -2,7 +2,7 @@
 
 **Live site: [ctravasos.github.io/NBA-PreGame](https://ctravasos.github.io/NBA-PreGame/)**
 
-A static site with a few pregame shooting stats per player and team: shot mix (2s vs 3s), FG% / 2P% / 3P%,
+NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats per player and team: shot mix (2s vs 3s), FG% / 2P% / 3P%,
 who takes and makes the team's first shot and first 3, and opening-tip results. Rebuilt every morning
 from ESPN play-by-play.
 
@@ -16,6 +16,14 @@ from ESPN play-by-play.
 - **Playoffs**: elimination games only: NBA Cup knockout rounds and final, play-in and playoffs. It has a game log plus the same
   team, player and tip-off tables. The other tabs are regular season. The Cup quarterfinals and semifinals also count there,
   as they do officially; the Cup final doesn't.
+
+## Matchup and team pages
+
+- **Starting 5**: tick up to 5 players. The 5 who started most in the team's last 5 games come pre-ticked, skipping
+  anyone listed Out. **Starting 5 Share** rescales the ticked players' FG team share so the five add up to 100%,
+  keeping them in proportion to each other.
+- Matchups: injured players stay in MPG order, faded and badged. **Back-to-back** marks a team that played the day
+  before; **DNP last game** marks a player who wasn't in the team's previous box score.
 
 ## Filters (every page, remembered between pages)
 
@@ -32,8 +40,10 @@ in the filter.
 ## How it works
 
 - **Possessions** are counted from the play-by-play: a new one starts whenever the team with the ball changes
-  (shots, free throws, turnovers, rebounds and jump balls say who has it) and at each period start. They match
-  ESPN's own `possession_number` (2026-27 on) for 99.7% of shots, and 100% within the first 10 possessions.
+  (shots, free throws, turnovers and rebounds say who has it) and at each period start. Jump balls are skipped:
+  their team field isn't reliable, and the next play shows who won it. Compared with ESPN's own `possession_number`,
+  they match on 100% of shots within the first 10 possessions in both leagues (98.7% of all NBA shots, 99.9% of
+  all WNBA shots; the rest are late-game plays ESPN logs out of order).
   Run `python run.py validate` to recheck.
 - **Opening tip**: the first jump ball of each game. The jumper on the team that gains possession gets the win.
 - **2 vs 3**: ESPN's `points_attempted` (same method as nba-shot-mix).

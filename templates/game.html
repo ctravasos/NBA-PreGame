@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ g.away.abbr }} @ {{ g.home.abbr }} · NBA Pregame Stats{% endblock %}
+{% block title %}{{ g.away.abbr }} @ {{ g.home.abbr }} · {{ lg.name }} Pregame Stats{% endblock %}
 {% block page %}game{% endblock %}
-{% block body_attrs %}data-away="{{ g.away.id }}" data-home="{{ g.home.id }}" data-injuries='{{ g.injuries | tojson_attr }}'{% endblock %}
+{% block body_attrs %}data-away="{{ g.away.id }}" data-home="{{ g.home.id }}" data-injuries='{{ g.injuries | tojson_attr }}' data-date="{{ day.date }}"{% endblock %}
 {% block content %}
 <div class="matchup-head">
   <div class="mh-team"><img src="{{ g.away.logo }}" alt="" /><div><div class="mh-name">{{ g.away.name }}</div><div class="muted">{{ g.away.record or '' }}</div></div></div>
@@ -15,9 +15,11 @@
 <h2>Tip-off</h2>
 <div class="tip-cards" id="tip-cards"></div>
 
+<p class="hint">Tick up to 5 players as the starting five (pre-ticked: most starts in the last 5 games, skipping anyone Out).
+  <b>Starting 5 Share</b> rescales their FG team share so the five add up to 100%.</p>
 {% for side in ('away', 'home') %}
 {% set t = g[side] %}
-<h2 class="team-h"><img src="{{ t.logo }}" alt="" />{{ t.name }}</h2>
+<h2 class="team-h"><img src="{{ t.logo }}" alt="" />{{ t.name }}<span class="b2b-slot" id="b2b-{{ side }}"></span></h2>
 <div class="table-wrap"><table class="stats" id="players-{{ side }}"></table></div>
 {% endfor %}
 

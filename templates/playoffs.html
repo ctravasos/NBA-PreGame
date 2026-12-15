@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Playoffs · NBA Pregame Stats{% endblock %}
+{% block title %}Playoffs · {{ lg.name }} Pregame Stats{% endblock %}
 {% block page %}playoffs{% endblock %}
 {% block body_attrs %}data-scope="playoffs"{% endblock %}
 {% block content %}
 <h1>Playoffs</h1>
+{% if lg.key == 'nba' %}
 <p class="hint">Elimination games only: NBA Cup knockout rounds and final, play-in, and the playoffs. The other tabs are
   regular season (Cup quarterfinals and semifinals count there too, as they do officially).</p>
+{% else %}
+<p class="hint">The Commissioner's Cup final and the playoffs. The other tabs are regular season.</p>
+{% endif %}
 <h2>Games</h2>
 <div class="po-games" id="playoff-games"></div>
 {% include "_filters.html" %}

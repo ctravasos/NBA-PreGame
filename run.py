@@ -15,17 +15,18 @@ from pregame import config, data
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["update", "build", "serve", "validate"])
-    parser.add_argument("--all", action="store_true", help="update: all kept seasons, not just the current one")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
     if args.command == "update":
-        data.update(all_seasons=args.all)
+        data.update()
     elif args.command == "build":
         from pregame import build
         build.build()
     elif args.command == "validate":
-        data.validate(data.current_season())
+        from pregame.leagues import LEAGUES
+        for lg in LEAGUES.values():
+            data.validate(data.current_season(lg), lg)
     else:
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(config.SITE))
         print(f"Serving {config.SITE} at http://localhost:{args.port}")

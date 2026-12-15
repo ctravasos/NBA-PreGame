@@ -7,7 +7,7 @@
   {% if d.games %}
   <div class="game-grid">
     {% for g in d.games %}
-    <a class="game-tile" href="{{ base }}/games/{{ g.id }}/">
+    <a class="game-tile" href="{{ home }}games/{{ g.id }}/">
       {% for side in ('away', 'home') %}
       {% set t = g[side] %}
       <div class="tile-team">

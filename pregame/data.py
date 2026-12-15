@@ -9,8 +9,8 @@
 
 Possessions are counted from the play-by-play, not taken from ESPN's possession_number (that column
 only exists from 2026-27 on). Each event says which team has the ball: shots, free throws, turnovers
-and offensive rebounds belong to the offense, a defensive rebound or a won jump ball hands the ball to
-that team. A new possession starts whenever the team with the ball changes, and at every period start.
+and offensive rebounds belong to the offense, and a defensive rebound hands the ball to that team (jump balls
+are skipped: the next play shows who won it). A new possession starts whenever the team with the ball changes, and at every period start.
 Fouls, timeouts, subs, technical free throws etc. don't say who has the ball and are skipped.
 Checked against ESPN's possession_number on 2026-27 (see validate()).
 """
@@ -22,14 +22,14 @@ import pandas as pd
 import pyarrow.parquet as pq
 import requests
 
-from .config import N_SEASONS, PROCESSED, RAW, latest_possible_season
+from .config import N_SEASONS
+from .leagues import LEAGUES, NBA, League
 
-RELEASES = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download"
 REGULAR_SEASON, PLAYOFFS, PLAY_IN = 2, 3, 5
-# Game kinds written to games_{season}. The site's regular tabs use REG + CUP_KO (Cup quarter/semifinals
+# Game kinds written to games_{season}. The site's regular tabs use REG + CUP_KO (NBA Cup quarter/semifinals
 # count as regular-season games); the Playoffs tab uses CUP_KO, CUP_FINAL, PLAY_IN_GAME and PLAYOFF.
+# (The WNBA Commissioner's Cup has only a final.)
 REG, CUP_KO, CUP_FINAL, PLAY_IN_GAME, PLAYOFF = 0, 1, 2, 3, 4
-SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={date}"
 PBP_COLS = ["game_id", "season_type", "game_play_number", "period_number", "type_text", "shooting_play",
             "points_attempted", "scoring_play", "score_value", "team_id", "athlete_id_1", "athlete_id_2",
             "athlete_id_3", "home_team_id", "away_team_id", "game_date", "text", "coordinate_x_raw",
@@ -37,20 +37,15 @@ PBP_COLS = ["game_id", "season_type", "game_play_number", "period_number", "type
 JUMP_BALL = {"Jumpball", "Jump Ball"}
 
 
-def source(kind: str, season: int) -> str:
-    folder = {"play_by_play": "espn_nba_pbp", "player_box": "espn_nba_player_boxscores"}[kind]
-    return f"{RELEASES}/{folder}/{kind}_{season}.parquet"
-
-
-def download(season: int, force: bool = False) -> bool:
+def download(season: int, force: bool = False, league: League = NBA) -> bool:
     """Fetch a season's files. False if ESPN hasn't published that season yet (404)."""
-    RAW.mkdir(parents=True, exist_ok=True)
+    league.raw.mkdir(parents=True, exist_ok=True)
     for kind in ("play_by_play", "player_box"):
-        dest = RAW / f"{kind}_{season}.parquet"
+        dest = league.raw / f"{kind}_{season}.parquet"
         if dest.exists() and not force:
             continue
-        print(f"  downloading {dest.name} ...")
-        resp = requests.get(source(kind, season), timeout=300)
+        print(f"  downloading {league.key} {dest.name} ...")
+        resp = requests.get(league.source(kind, season), timeout=300)
         if resp.status_code == 404:
             return False
         resp.raise_for_status()
@@ -82,22 +77,22 @@ def shot_value(shots: pd.DataFrame) -> pd.Series:
     return known.fillna(guess).astype(int)
 
 
-def has_regular_season(season: int) -> bool:
-    path = RAW / f"play_by_play_{season}.parquet"
+def has_regular_season(season: int, league: League = NBA) -> bool:
+    path = league.raw / f"play_by_play_{season}.parquet"
     return path.exists() and bool(
         (pd.read_parquet(path, columns=["season_type"]).season_type == REGULAR_SEASON).any())
 
 
-def current_season() -> int:
+def current_season(league: League = NBA) -> int:
     """Newest season with regular-season games (before opening night that's still last season)."""
-    season = latest_possible_season()
-    if download(season, force=True) and has_regular_season(season):
+    season = league.latest_possible_season()
+    if download(season, force=True, league=league) and has_regular_season(season, league):
         return season
     return season - 1
 
 
-def load_pbp(season: int) -> pd.DataFrame:
-    path = RAW / f"play_by_play_{season}.parquet"
+def load_pbp(season: int, league: League = NBA) -> pd.DataFrame:
+    path = league.raw / f"play_by_play_{season}.parquet"
     have = set(pq.read_schema(path).names)
     pbp = pd.read_parquet(path, columns=[c for c in PBP_COLS if c in have])
     for c in PBP_COLS:
@@ -112,28 +107,29 @@ def load_pbp(season: int) -> pd.DataFrame:
     return pbp.sort_values(["game_id", "game_play_number"]).reset_index(drop=True)  # sequence_number isn't chronological
 
 
-def cup_knockouts(season: int) -> dict[int, int]:
-    """ESPN game id -> CUP_KO / CUP_FINAL for the NBA Cup knockout rounds. They're filed as regular-season
-    games in the play-by-play; only the scoreboard's game notes ("NBA Cup - Quarterfinals" / "Semifinals" /
-    "NBA Cup Championship") say which they are. Knockouts are played in December. Saved once the final is
-    found, so later updates don't re-check."""
-    cache = PROCESSED / f"cup_{season}.json"
+def cup_knockouts(season: int, league: League = NBA) -> dict[int, int]:
+    """ESPN game id -> CUP_KO / CUP_FINAL for the in-season cup's knockout games. They're filed as regular-season
+    games in the play-by-play; only the scoreboard's game notes say which they are: "NBA Cup - Quarterfinals" /
+    "Semifinals" / "NBA Cup Championship" (December), "WNBA Commissioner's Cup Championship" (late June /
+    early July; the WNBA cup has only a final). Saved once the final is found, so later updates don't re-check."""
+    cache = league.processed / f"cup_{season}.json"
     if cache.exists():
         return {int(k): v for k, v in json.loads(cache.read_text()).items()}
     found: dict[int, int] = {}
-    day, last = date(season - 1, 12, 1), min(date(season - 1, 12, 23), date.today())
+    day, last = league.cup_window(season)
+    last = min(last, date.today())
     while day <= last:
         try:
-            events = requests.get(SCOREBOARD.format(date=day.strftime("%Y%m%d")), timeout=20).json().get("events", [])
+            events = requests.get(league.scoreboard.format(date=day.strftime("%Y%m%d")), timeout=20).json().get("events", [])
         except (requests.RequestException, ValueError):
             events = []
         for e in events:
             notes = " ".join(n.get("headline") or "" for n in e["competitions"][0].get("notes", []))
-            if "NBA Cup" in notes and ("final" in notes.lower() or "Championship" in notes):
+            if league.cup_name in notes and ("final" in notes.lower() or "Championship" in notes):
                 found[int(e["id"])] = CUP_FINAL if "Championship" in notes else CUP_KO
         day += timedelta(days=1)
     if CUP_FINAL in found.values():
-        PROCESSED.mkdir(parents=True, exist_ok=True)
+        league.processed.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(found))
     return found
 
@@ -145,7 +141,9 @@ def ball_team(pbp: pd.DataFrame, is_fga: pd.Series) -> pd.Series:
                | (t.str.startswith("Free Throw") & ~t.str.contains("Technical"))
                | t.str.contains("Turnover") | (t == "Traveling")
                | (t == "Offensive Rebound"))
-    gains = (t == "Defensive Rebound") | t.isin(JUMP_BALL)  # jump ball: team_id is the side that got it
+    # Jump balls are left out: their team_id isn't reliable (WNBA violations carry the offending team; held balls
+    # sometimes disagree with the next play), and the next shot / turnover / rebound shows who has the ball anyway.
+    gains = t == "Defensive Rebound"
     return pbp.team_id.where(offense | gains)
 
 
@@ -179,8 +177,9 @@ def possessions(pbp: pd.DataFrame, is_fga: pd.Series) -> tuple[np.ndarray, np.nd
     return poss_game, poss_half
 
 
-def extract_season(season: int) -> None:
-    pbp = load_pbp(season)
+def extract_season(season: int, league: League = NBA) -> None:
+    PROCESSED, RAW = league.processed, league.raw
+    pbp = load_pbp(season, league)
     is_fga = (pbp.shooting_play.fillna(False).astype(bool)
               & ~pbp.type_text.str.startswith("Free Throw", na=False))
     pbp["poss_game"], pbp["poss_half"] = possessions(pbp, is_fga)
@@ -218,7 +217,7 @@ def extract_season(season: int) -> None:
     tips.to_parquet(PROCESSED / f"tips_{season}.parquet", index=False)
 
     games = pbp.drop_duplicates("game_id")[["game_id", "season_type"]].copy()
-    cup = cup_knockouts(season)
+    cup = cup_knockouts(season, league)
     games["kind"] = np.select([games.season_type == PLAYOFFS, games.season_type == PLAY_IN],
                               [PLAYOFF, PLAY_IN_GAME], REG)
     games.loc[games.game_id.isin(cup), "kind"] = games.game_id.map(cup)
@@ -244,14 +243,15 @@ def extract_season(season: int) -> None:
     teams.columns = ["team_id", "abbr", "name", "color", "logo"]
     teams.to_parquet(PROCESSED / f"teams_{season}.parquet", index=False)
     k = games.kind.value_counts()
-    print(f"  {season}: {shots.game_id.nunique()} games ({k.get(CUP_KO, 0)} Cup knockout, {k.get(CUP_FINAL, 0)} Cup final, "
+    print(f"  {league.name} {league.season_label(season)}: {shots.game_id.nunique()} games ({k.get(CUP_KO, 0)} Cup knockout, {k.get(CUP_FINAL, 0)} Cup final, "
           f"{k.get(PLAY_IN_GAME, 0)} play-in, {k.get(PLAYOFF, 0)} playoff), {len(shots)} FGA, {len(tips)} opening tips")
 
 
-def validate(season: int) -> None:
-    """Compare our possession counts with ESPN's possession_number (2026-27 on): for each FGA, rank its
-    ESPN possession among the shooting team's possessions in that game and compare."""
-    pbp = load_pbp(season)
+def validate(season: int, league: League = NBA) -> None:
+    """Compare our possession counts with ESPN's possession_number (NBA 2026-27 / WNBA 2025 on): for each FGA,
+    rank its ESPN possession among the shooting team's possessions in that game and compare."""
+    RAW = league.raw
+    pbp = load_pbp(season, league)
     if "possession_number" not in pq.read_schema(RAW / f"play_by_play_{season}.parquet").names:
         print("  no ESPN possession_number this season")
         return
@@ -267,20 +267,23 @@ def validate(season: int) -> None:
     agree = shots.poss_game == shots.espn_n
     early = shots.espn_n <= 10
     off1 = (shots.poss_game - shots.espn_n).abs() <= 1
-    print(f"  {season}: possession number matches ESPN on {agree.mean():.1%} of FGA "
+    print(f"  {league.name} {league.season_label(season)}: possession number matches ESPN on {agree.mean():.1%} of FGA "
           f"({agree[early].mean():.1%} within the first 10 possessions; within one: {off1.mean():.1%})")
 
 
-def update(all_seasons: bool = False, force: bool = False) -> None:
-    current = current_season()
-    keep = list(range(current - N_SEASONS + 1, current + 1))
-    for folder in (RAW, PROCESSED):
-        for f in folder.glob("*_*.parquet"):
-            year = f.stem.rsplit("_", 1)[-1]
-            if year.isdigit() and int(year) not in keep:
-                print(f"  removing {f.name}")
-                f.unlink()
-    for season in (keep if all_seasons else [current]):
-        # current_season() just downloaded the newest files; past seasons only need fetching once
-        if download(season, force=force):
-            extract_season(season)
+def update(force: bool = False) -> None:
+    """Each league's current season (a new one takes over once its first regular-season games are in);
+    files from older seasons are deleted."""
+    for league in LEAGUES.values():
+        current = current_season(league)
+        keep = list(range(current - N_SEASONS + 1, current + 1))
+        for folder in (league.raw, league.processed):
+            for f in folder.glob("*_*.*") if folder.exists() else []:
+                year = f.stem.rsplit("_", 1)[-1]
+                if year.isdigit() and int(year) not in keep:
+                    print(f"  removing {league.key}/{f.name}")
+                    f.unlink()
+        for season in keep:
+            # current_season() just downloaded the newest files; older kept seasons only need fetching once
+            if download(season, force=force, league=league):
+                extract_season(season, league)

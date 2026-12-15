@@ -17,14 +17,16 @@
   const loaded = {};    // season -> indexed data, once fetched
 
   function load(season) {
-    cache[season] ||= fetch(`${PG.base}/data/season-${season}.json`).then(r => r.json()).then(index)
+    cache[season] ||= fetch(`${PG.base}/data/${PG.league}-season-${season}.json`).then(r => r.json()).then(index)
       .then(D => (loaded[season] = D));
     return cache[season];
   }
 
   // Game sets: the regular tabs vs the Playoffs tab (body data-scope="playoffs").
   // Kinds (pregame/data.py): 0 regular, 1 Cup quarter/semifinal, 2 Cup final, 3 play-in, 4 playoffs.
-  const KIND_LABEL = ["Regular season", "NBA Cup", "NBA Cup final", "Play-in", "Playoffs"];
+  const KIND_LABEL = PG.league === "wnba"
+    ? ["Regular season", "Commissioner's Cup", "Commissioner's Cup final", "Play-in", "Playoffs"]
+    : ["Regular season", "NBA Cup", "NBA Cup final", "Play-in", "Playoffs"];
   const SCOPE = document.body?.dataset.scope === "playoffs" ? "playoffs" : "regular";
   const inScope = kind => (SCOPE === "playoffs" ? kind >= 1 : kind <= 1);
 
@@ -55,8 +57,9 @@
   const lastN = (arr, n) => (n === "season" ? arr : arr.slice(-n));
 
   // ---------------------------------------------------------------- filters
+  const FKEY = "pg-filters";  // shared by both leagues, so switching keeps the same filters
   const DEFAULTS = { games: "season", poss: "all", view: "rate" };
-  const F = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("pg-filters") || "{}"));
+  const F = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(FKEY) || "{}"));
   delete F.half; delete F.mode; delete F.oppSeasons;  // removed filters
   const num = v => (v === "season" || v === "all" || v === "opp" ? v : +v);
   const maxBucket = () => ({ 1: 0, 5: 1, 10: 2, all: 3 }[F.poss]);
@@ -88,7 +91,7 @@
       const b = e.target.closest("button");
       if (!b) return;
       F[b.closest(".seg").dataset.filter] = b.dataset.v;
-      localStorage.setItem("pg-filters", JSON.stringify(F));
+      localStorage.setItem(FKEY, JSON.stringify(F));
       paint();
       onChange();
     });
@@ -207,7 +210,7 @@
   /* Columns: [label, sub-label, value fn, sort key fn, title fn, cell class, group].
      Order (user spec): Team share (FGA, FGM) | FG (FGA, FGM, FG%) | 2PT (2PA, 2PM, 2P%) |
      3PT (3PA, 3PM, 3P%) | Games (GP, GS, PPG) | First (first shot / first 3). Counts are per game. */
-  function columns({ share = true, gs = true, firsts = true } = {}) {
+  function columns({ share = true, gs = true, firsts = true, starters = false } = {}) {
     const tot = F.view === "total";
     const A = r => r.a2 + r.a3, M = r => r.m2 + r.m3;
     const firstDen = r => r.firstGames ?? r.gp;
@@ -228,8 +231,12 @@
       r => (r.isTeam ? -1 : tot ? r[k] : firstDen(r) ? r[k] / firstDen(r) : -1),
       r => (r.isTeam ? "" : `${r[k]} of ${firstDen(r)} games`), "first"];
     const g = (group, cols) => cols.map(c => { c[5] = c[5] || ""; c[6] = group; return c; });
+    // Starting 5 Share: the ticked players' FG team share rescaled to add up to 100% (r.s5a / r.s5m, set by applyS5)
+    const s5 = (lab, k, raw) => [lab, "of the 5", r => (r[k] === undefined ? "" : (100 * r[k]).toFixed(1) + "%"),
+      r => r[k] ?? -1, r => (r[k] === undefined || r.isTeam ? "" : `FG team share ${pct(raw(r), raw === A ? r.ta : r.tm)}`)];
     return [
-      ...(share ? g("Team share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
+      ...(starters ? g("Starting 5 Share", [s5("FGA", "s5a", A), s5("FGM", "s5m", M)]) : []),
+      ...(share ? g("FG Team Share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
       ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A)]),
       ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
       ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
@@ -274,15 +281,71 @@
     }
     const head = `<thead>${bands}<tr><th class="name-col ${state.col === "name" ? "sorted" : ""}" data-col="name">${opts.nameLabel || "Player"}</th>${cols.map((c, i) =>
       `<th data-col="${esc(key(c))}" class="${cls(c, i)} ${state.col === key(c) ? "sorted" : ""}">${c[0]}${c[1] ? `<span class="sub">${c[1]}</span>` : ""}</th>`).join("")}</tr></thead>`;
-    const body = all.map(r => `<tr class="${r.cls || ""}"><td class="name-col">${r.name}</td>${cols.map((c, i) =>
+    const box = r => (r.pick === undefined || !opts.picks ? ""
+      : `<input type="checkbox" class="pick" data-e="${r.pick}" ${opts.picks.has(r.pick) ? "checked" : ""} title="Starting 5">`);
+    const body = all.map(r => `<tr class="${r.cls || ""} ${opts.picks?.has(r.pick) ? "picked" : ""}"><td class="name-col">${box(r)}${r.name}</td>${cols.map((c, i) =>
       `<td class="${cls(c, i)}" ${c[4] ? `title="${esc(c[4](r.stats))}"` : ""}>${c[2](r.stats)}</td>`).join("")}</tr>`).join("");
     el.innerHTML = head + `<tbody>${body || `<tr><td class="muted" colspan="${cols.length + 1}">No games in this filter.</td></tr>`}</tbody>`;
+    el.querySelectorAll("input.pick").forEach(cb => cb.onchange = () => opts.onPick(+cb.dataset.e, cb.checked));
     el.querySelectorAll("th[data-col]").forEach(th => th.onclick = () => {
       const c = th.dataset.col;
       state.dir = state.col === c ? -state.dir : (c === "name" ? 1 : -1);
       state.col = c;
       table(el, rows, opts);
     });
+  }
+
+  /* Starting 5: default = the team's most frequent starters over its last 5 games (skipping anyone listed Out),
+     ties broken by minutes. */
+  function defaultStarters(D, team, isOut = () => false) {
+    const recent = new Set(lastN(D.teamGames[team] || [], 5));
+    const c = new Map();
+    const A = D.apps;
+    for (let i = 0; i < A.length; i += APP_W) {
+      if (A[i + 2] !== team || !recent.has(A[i])) continue;
+      const e = D.espn[A[i + 1]];
+      const r = c.get(e) || [0, 0];
+      r[0] += A[i + 3]; r[1] += A[i + 5];
+      c.set(e, r);
+    }
+    return new Set([...c].filter(([e]) => !isOut(e)).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])
+      .slice(0, 5).map(([e]) => e));
+  }
+
+  /* Rescale the picked players' FG team share (FGA / team FGA in his games, same for FGM) to sum to 100%. */
+  function applyS5(rows, picks, teamRow) {
+    const picked = rows.filter(r => picks.has(r.pick));
+    const sa = r => (r.stats.ta ? (r.stats.a2 + r.stats.a3) / r.stats.ta : 0);
+    const sm = r => (r.stats.tm ? (r.stats.m2 + r.stats.m3) / r.stats.tm : 0);
+    const ta = picked.reduce((x, r) => x + sa(r), 0), tm = picked.reduce((x, r) => x + sm(r), 0);
+    for (const r of rows) {
+      r.stats = { ...r.stats };
+      if (picks.has(r.pick)) { r.stats.s5a = ta ? sa(r) / ta : 0; r.stats.s5m = tm ? sm(r) / tm : 0; }
+      else { delete r.stats.s5a; delete r.stats.s5m; }
+    }
+    if (teamRow) teamRow.stats = { ...teamRow.stats, s5a: picked.length ? 1 : undefined, s5m: picked.length ? 1 : undefined };
+  }
+
+  /* The team's last game before `date` (YYYY-MM-DD) in the data: index, or -1. Uses every game in the file
+     (regular + playoffs), since rest doesn't care about the game type. */
+  function lastGameBefore(D, team, date) {
+    let best = -1;
+    for (let g = 0; g < D.games.length; g++) {
+      if ((D.home[g] === team || D.away[g] === team) && D.games[g][1] < date && (best < 0 || D.games[g][1] >= D.games[best][1])) best = g;
+    }
+    return best;
+  }
+
+  function dayBefore(date) {
+    const d = new Date(date + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function togglePick(picks, e, on) {
+    if (on && picks.size >= 5) return false;  // max 5: the box is reset by the re-render
+    on ? picks.add(e) : picks.delete(e);
+    return true;
   }
 
   function nameCell(espn, extra = "") {
@@ -294,7 +357,7 @@
   function teamCell(D, t, href = true) {
     const tm = D.teams[t] || { abbr: "?", name: "Unknown", logo: "" };
     const inner = `<img class="logo" src="${esc(tm.logo)}" alt="" loading="lazy"><span class="pn">${esc(tm.name)}</span>`;
-    return href ? `<a href="${PG.base}/teams/${tm.abbr}/">${inner}</a>` : inner;
+    return href ? `<a href="${PG.home}teams/${tm.abbr}/">${inner}</a>` : inner;
   }
 
   const injuryBadge = inj => (inj ? ` <span class="badge ${esc(inj.status.toLowerCase())}" title="${esc(inj.detail)}">${esc(inj.status)}</span>` : "");
@@ -305,6 +368,22 @@
     const away = +body.dataset.away, home = +body.dataset.home;
     const inj = JSON.parse(body.dataset.injuries || "{}");
     const D = await load(PG.season);
+    const isOut = e => inj[e] && /out/i.test(inj[e].status);
+    // Back-to-back and "missed last game": from each team's previous game before this one
+    const gameDate = body.dataset.date;
+    const prev = {}, playedPrev = {};
+    for (const [side, team] of [["away", away], ["home", home]]) {
+      prev[side] = lastGameBefore(D, team, gameDate);
+      playedPrev[side] = new Set();
+      const A = D.apps;
+      for (let i = 0; i < A.length; i += APP_W) if (A[i] === prev[side] && A[i + 2] === team) playedPrev[side].add(D.espn[A[i + 1]]);
+      const el = document.getElementById(`b2b-${side}`);
+      if (el && prev[side] >= 0 && D.games[prev[side]][1] === dayBefore(gameDate)) {
+        const o = oppOf(D, prev[side], team);
+        el.innerHTML = `<span class="tag b2b" title="Played ${esc(D.teams[o]?.abbr || "")} on ${D.games[prev[side]][1]}">Back-to-back</span>`;
+      }
+    }
+    const picks = { away: defaultStarters(D, away, isOut), home: defaultStarters(D, home, isOut) };
 
     const render = async () => {
       const ctx = [D];  // this season only
@@ -385,12 +464,19 @@
         const rows = [...roster].map(e => {
           const s = stats.get(e) || emptyStats();
           const out = inj[e] && /out/i.test(inj[e].status);
-          return { name: nameCell(e, injuryBadge(inj[e])), stats: s, cls: out ? "out" : "", out };
+          // "Missed last game": on the roster this season but not in the team's previous game's box score
+          const dnp = prev[side] >= 0 && !playedPrev[side].has(e)
+            ? ` <span class="tag dnp" title="Did not play ${D.games[prev[side]][1]}">DNP last game</span>` : "";
+          return { name: nameCell(e, injuryBadge(inj[e]) + dnp), stats: s, cls: out ? "out" : "", out, pick: e };
         }).filter(r => r.stats.gp > 0 || r.out);
-        const live = rows.filter(r => !r.out), outs = rows.filter(r => r.out);
+        const live = rows;  // Out players stay in MPG order, faded and badged
         const tm = D.teams[team];
-        live.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
-        table(document.getElementById(`players-${side}`), live, { tail: outs.sort((a, b) => b.stats.gp - a.stats.gp) });
+        const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
+        applyS5(rows, picks[side], teamRow);
+        live.unshift(teamRow);
+        table(document.getElementById(`players-${side}`), live, {
+          cols: columns({ starters: true }),
+          picks: picks[side], onPick: (e, on) => { togglePick(picks[side], e, on); render(); } });
       }
     };
     initFilters(render);
@@ -417,15 +503,19 @@
   async function pageTeam() {
     const team = +document.body.dataset.team;
     const D = await load(PG.season);
+    const picks = defaultStarters(D, team);
     const render = () => {
       const games = lastN(D.teamGames[team] || [], num(F.games));
       const set = new Set(games);
       const stats = playerStats(D, (g, t) => t === team && set.has(g));
       const teamTot = teamStats(D, team, games);
-      const rows = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({ name: nameCell(e), stats: s }));
+      const rows = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({ name: nameCell(e), stats: s, pick: e }));
       const tm = D.teams[team];
-      rows.unshift({ pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } });
-      table(document.getElementById("players-team"), rows);
+      const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
+      applyS5(rows, picks, teamRow);
+      rows.unshift(teamRow);
+      table(document.getElementById("players-team"), rows, {
+        cols: columns({ starters: true }), picks, onPick: (e, on) => { togglePick(picks, e, on); render(); } });
 
       const jumpers = jumperStats(D, (g, t) => t === team && set.has(g));
       document.getElementById("tip-cards").innerHTML = `<div class="tip-card"><div class="tc-head">${esc(tm.abbr)} tip-offs</div>

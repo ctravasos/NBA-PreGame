@@ -18,7 +18,8 @@ import json
 import numpy as np
 import pandas as pd
 
-from .config import BUCKETS, PROCESSED
+from .config import BUCKETS
+from .leagues import NBA, League
 
 
 def bucket(poss: pd.Series) -> np.ndarray:
@@ -40,7 +41,8 @@ def firsts(shots: pd.DataFrame) -> pd.DataFrame:
                          "f3m": first(s[(s.value == 3) & s.made])}).reset_index()
 
 
-def season_json(season: int) -> dict:
+def season_json(season: int, league: League = NBA) -> dict:
+    PROCESSED = league.processed
     shots = pd.read_parquet(PROCESSED / f"shots_{season}.parquet")
     apps = pd.read_parquet(PROCESSED / f"apps_{season}.parquet")
     tips = pd.read_parquet(PROCESSED / f"tips_{season}.parquet")
@@ -100,7 +102,7 @@ def season_json(season: int) -> dict:
                                 t.team_b.fillna(0), t.won_team.fillna(0)]).astype(int).ravel().tolist()
 
     return {
-        "season": season,
+        "season": season, "league": league.key,
         "teams": {int(r.team_id): {"abbr": r.abbr, "name": r.name, "color": r.color, "logo": r.logo}
                   for r in teams.itertuples()},
         "players": [[int(r.player_id), r.name, r.pos, r.headshot, int(r.team_id)]
@@ -110,8 +112,8 @@ def season_json(season: int) -> dict:
     }
 
 
-def write(season: int, dest) -> int:
+def write(season: int, dest, league: League = NBA) -> int:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(season_json(season), separators=(",", ":"), allow_nan=False)
+    text = json.dumps(season_json(season, league), separators=(",", ":"), allow_nan=False)
     dest.write_text(text, encoding="utf-8")
     return len(text)

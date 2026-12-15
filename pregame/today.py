@@ -4,8 +4,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={date}"
-SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={id}"
+from .leagues import NBA, League
+
 EASTERN = ZoneInfo("America/New_York")
 
 
@@ -18,9 +18,9 @@ def _get(url: str) -> dict:
         return {}
 
 
-def games_on(day) -> list[dict]:
+def games_on(day, league: League = NBA) -> list[dict]:
     games = []
-    for e in _get(SCOREBOARD.format(date=day.strftime("%Y%m%d"))).get("events", []):
+    for e in _get(league.scoreboard.format(date=day.strftime("%Y%m%d"))).get("events", []):
         comp = e["competitions"][0]
         sides = {c["homeAway"]: c for c in comp["competitors"]}
         if set(sides) != {"home", "away"}:
@@ -36,10 +36,10 @@ def games_on(day) -> list[dict]:
     return games
 
 
-def injuries(game_id: str) -> dict[int, dict]:
+def injuries(game_id: str, league: League = NBA) -> dict[int, dict]:
     """ESPN player id -> {status, detail} from the game summary."""
     out = {}
-    for t in _get(SUMMARY.format(id=game_id)).get("injuries", []):
+    for t in _get(league.summary.format(id=game_id)).get("injuries", []):
         for i in t.get("injuries", []):
             out[int(i["athlete"]["id"])] = {
                 "name": i["athlete"]["displayName"], "team": int(t["team"]["id"]),
@@ -49,10 +49,10 @@ def injuries(game_id: str) -> dict[int, dict]:
     return out
 
 
-def slate() -> list[dict]:
+def slate(league: League = NBA) -> list[dict]:
     today = datetime.now(EASTERN).date()
     days = []
     for offset in (-1, 0, 1):
         day = today + timedelta(days=offset)
-        days.append({"date": day.isoformat(), "label": f"{day:%A, %B} {day.day}", "games": games_on(day)})
+        days.append({"date": day.isoformat(), "label": f"{day:%A, %B} {day.day}", "games": games_on(day, league)})
     return days
