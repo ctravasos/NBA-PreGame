@@ -23,7 +23,7 @@ from ESPN play-by-play.
 |---|---|
 | Games | Season · Last 10 · Last 5 · Last 1 (· vs Opponent on matchups) |
 | Possessions | All · First 10 · First 5 · First 1 (the team's first N possessions of the game) |
-| Show | Per game & % · Totals (counts over the filtered games instead of per game; firsts as a count of games) |
+| Show | Per Game · Totals (counts over the filtered games instead of per game; firsts as a count of games) |
 
 **First shot / first basket / first 3** use the team's first one of the game, as a % of games the player played.
 **PPG** is full-game points from the box score (not affected by the possessions filter). "Team share" is the player's share of the team's attempts or makes
