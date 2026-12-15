@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}{{ lg.name }} Pregame Stats{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%231E232B'/><path d='M3 22v-8a9 9 0 0 1 18 0v8' fill='none' stroke='%23F26B1D' stroke-width='2.2' stroke-linecap='round'/><rect x='8.5' y='13' width='7' height='9' fill='%23F26B1D'/></svg>" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%231E232B'/><rect x='3.5' y='3.5' width='17' height='11' rx='1' fill='none' stroke='%23E8EAED' stroke-width='1.8'/><rect x='9' y='7.5' width='6' height='4.5' fill='none' stroke='%23E8EAED' stroke-width='1.5'/><path d='M7.5 14.5h9' stroke='%23F26B1D' stroke-width='2.4' stroke-linecap='round'/><path d='M8.5 15 L10 20.5 M15.5 15 L14 20.5 M12 15v5.5' stroke='%23F26B1D' stroke-width='1.4' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="{{ base }}/static/css/main.css?v={{ build_id }}" />
   <script>window.PG = {base: "{{ base }}", home: "{{ home }}", league: "{{ lg.key }}", season: {{ season }}, seasons: [{{ season }}]};</script>
   <script src="{{ base }}/static/js/app.js?v={{ build_id }}" defer></script>
 </head>
 <body data-page="{% block page %}{% endblock %}" {% block body_attrs %}{% endblock %}>
 <nav class="navbar">
-  <a href="{{ home }}" class="nav-logo"><svg class="court" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22v-8a9 9 0 0 1 18 0v8" fill="none" stroke="#F26B1D" stroke-width="2.2" stroke-linecap="round"/><rect x="8.5" y="13" width="7" height="9" fill="#F26B1D"/></svg>Pregame Stats</a>
+  <a href="{{ home }}" class="nav-logo"><svg class="court" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="11" rx="1" fill="none" stroke="#E8EAED" stroke-width="1.8"/><rect x="9" y="7.5" width="6" height="4.5" fill="none" stroke="#E8EAED" stroke-width="1.5"/><path d="M7.5 14.5h9" stroke="#F26B1D" stroke-width="2.4" stroke-linecap="round"/><path d="M8.5 15 L10 20.5 M15.5 15 L14 20.5 M12 15v5.5" stroke="#F26B1D" stroke-width="1.4" stroke-linecap="round"/></svg>Pregame Stats</a>
   <div class="league-switch">
     {% for L in leagues %}
     <a href="{{ base }}/{{ L.url_prefix }}" class="{{ 'on' if L.key == lg.key }}">{{ L.name }}</a>
