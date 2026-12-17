@@ -1,4 +1,4 @@
-"""ESPN scoreboard (yesterday / today / tomorrow) and each game's injury report."""
+"""ESPN scoreboard (today / tomorrow) and each game's injury report."""
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -52,7 +52,7 @@ def injuries(game_id: str, league: League = NBA) -> dict[int, dict]:
 def slate(league: League = NBA) -> list[dict]:
     today = datetime.now(EASTERN).date()
     days = []
-    for offset in (-1, 0, 1):
+    for offset in (0, 1):
         day = today + timedelta(days=offset)
         days.append({"date": day.isoformat(), "label": f"{day:%A, %B} {day.day}", "games": games_on(day, league)})
     return days

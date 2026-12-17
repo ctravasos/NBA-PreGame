@@ -8,7 +8,7 @@ and opening-tip results. Rebuilt every morning from ESPN play-by-play.
 
 ## Tabs
 
-- **Today's Games**: yesterday / today / tomorrow. Each game opens a matchup page with tip-off cards (team tip
+- **Today's Games**: today and tomorrow. Each game opens a matchup page with tip-off cards (team tip
   win %, likely jumper, his record, last 5 and the head-to-head between the two jumpers), both teams' player tables,
   and injuries. Only matchup pages have the **vs Opponent** filter (this season's games against that team).
 - **Teams**: every team's totals over the filtered games (no firsts), A to Z; click through for the team's players and jumpers.
