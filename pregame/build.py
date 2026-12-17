@@ -49,7 +49,9 @@ def build() -> None:
 
 def build_league(league: League, season: int, common: dict) -> None:
     pre = league.url_prefix
-    kb = export.write(season, SITE / "data" / f"{league.key}-season-{season}.json", league) // 1024
+    team_ids = pd.read_parquet(league.processed / f"teams_{season}.parquet").team_id.tolist()
+    rosters = today.rosters(team_ids, league)  # current rosters (trades), fetched every build
+    kb = export.write(season, SITE / "data" / f"{league.key}-season-{season}.json", league, rosters) // 1024
     ctx = {**common, "lg": league, "home": f"{common['base']}/{pre}", "season": season,
            "season_label": league.season_label(season)}
 
@@ -68,4 +70,4 @@ def build_league(league: League, season: int, common: dict) -> None:
               team={"id": int(t.team_id), "abbr": t.abbr, "name": t.name, "logo": t.logo}, **ctx)
     write(f"{pre}players", "players.html", active="players", **ctx)
     write(f"{pre}playoffs", "playoffs.html", active="playoffs", **ctx)
-    print(f"  {league.name} {league.season_label(season)}: data {kb} KB, {n} games over 2 days, {len(teams)} team pages")
+    print(f"  {league.name} {league.season_label(season)}: data {kb} KB, {n} games over 2 days, {len(teams)} team pages, {len(rosters)} rosters")

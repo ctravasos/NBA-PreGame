@@ -56,3 +56,17 @@ def slate(league: League = NBA) -> list[dict]:
         day = today + timedelta(days=offset)
         days.append({"date": day.isoformat(), "label": f"{day:%A, %B} {day.day}", "games": games_on(day, league)})
     return days
+
+
+def rosters(team_ids, league: League = NBA) -> dict[int, list[dict]]:
+    """team id -> current roster from ESPN ([{id, name, pos, headshot}]). Reflects trades and signings the day
+    they happen, before the player has played for his new team. Teams whose call fails are left out."""
+    url = league.summary.rsplit("/summary", 1)[0] + "/teams/{id}/roster"
+    out = {}
+    for t in team_ids:
+        athletes = _get(url.format(id=t)).get("athletes", [])
+        if athletes:
+            out[int(t)] = [{"id": int(a["id"]), "name": a.get("displayName", ""),
+                            "pos": (a.get("position") or {}).get("abbreviation", ""),
+                            "headshot": (a.get("headshot") or {}).get("href", "")} for a in athletes]
+    return out

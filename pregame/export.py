@@ -12,6 +12,7 @@ attempts-vs-makes without the build making a page for each.
   firsts:  flat [game, team, first FGA, first FGM, first 3PA, first 3PM] (player index, -1 if none)
   gfirst:  flat [game, team with the game's first FGA, first FGM, first 3PA, first 3PM] (0 if none)
   tips:    flat [game, jumper_a, team_a, jumper_b, team_b, team that got the ball (0 = none)]
+  rosters: {team_id: [player index, ...]}  current rosters from ESPN (players[i][4] = current team)
 """
 import json
 
@@ -41,7 +42,7 @@ def firsts(shots: pd.DataFrame) -> pd.DataFrame:
                          "f3m": first(s[(s.value == 3) & s.made])}).reset_index()
 
 
-def season_json(season: int, league: League = NBA) -> dict:
+def season_json(season: int, league: League = NBA, rosters: dict | None = None) -> dict:
     PROCESSED = league.processed
     shots = pd.read_parquet(PROCESSED / f"shots_{season}.parquet")
     apps = pd.read_parquet(PROCESSED / f"apps_{season}.parquet")
@@ -65,6 +66,15 @@ def season_json(season: int, league: League = NBA) -> dict:
     games = games.sort_values(["date", "game_id"]).reset_index(drop=True)
     gi = {g: i for i, g in enumerate(games.game_id)}
 
+    rosters = rosters or {}
+    # Roster players with no game yet this season (new signings): add them so they can be named
+    rp = pd.DataFrame([{"player_id": a["id"], "name": a["name"], "short": "", "pos": a["pos"], "headshot": a["headshot"],
+                        "team_id": t} for t, r in rosters.items() for a in r])
+    if len(rp):
+        players = pd.concat([players, rp[~rp.player_id.isin(players.player_id)]], ignore_index=True)
+        # current team = roster team (overrides "team of his latest game", which lags a trade)
+        cur = dict(zip(rp.player_id, rp.team_id))
+        players["team_id"] = [cur.get(p, t) for p, t in zip(players.player_id, players.team_id)]
     pidx = {p: i for i, p in enumerate(players.player_id)}
     missing = (set(shots.player_id) | set(apps.player_id) | set(tips.jumper_a) | set(tips.jumper_b)) - set(pidx)
     if missing:  # shot by someone with no box-score row: keep them, unnamed
@@ -110,12 +120,13 @@ def season_json(season: int, league: League = NBA) -> dict:
         "players": [[int(r.player_id), r.name, r.pos, r.headshot, int(r.team_id)]
                     for r in players.itertuples()],
         "games": [[int(r.game_id), r.date, int(r.home_id), int(r.away_id), int(r.kind)] for r in games.itertuples()],
+        "rosters": {int(t): [pidx[a["id"]] for a in r if a["id"] in pidx] for t, r in rosters.items()},
         "apps": app_rows, "shots": shot_rows, "firsts": first_rows, "gfirst": gfirst_rows, "tips": tip_rows,
     }
 
 
-def write(season: int, dest, league: League = NBA) -> int:
+def write(season: int, dest, league: League = NBA, rosters: dict | None = None) -> int:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(season_json(season, league), separators=(",", ":"), allow_nan=False)
+    text = json.dumps(season_json(season, league, rosters), separators=(",", ":"), allow_nan=False)
     dest.write_text(text, encoding="utf-8")
     return len(text)

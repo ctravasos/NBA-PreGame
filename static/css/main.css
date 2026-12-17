@@ -145,3 +145,4 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
   border-radius: 3px; vertical-align: middle; white-space: nowrap; }
 .tag.b2b { background: #8e44ad; color: #fff; margin-left: 10px; font-size: 11px; padding: 2px 7px; }
 .tag.dnp { background: transparent; color: var(--text-2); border: 1px solid var(--border); }
+.tag.new { background: #1f7a5a; color: #fff; }

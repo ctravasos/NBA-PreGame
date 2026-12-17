@@ -50,6 +50,21 @@
       (D.roster[t] ||= new Set()).add(p);
     }
     for (const v of D.playerGames.values()) v.sort((a, b) => a - b);
+    // Teams each player has played for this season, in date order (games are sorted by date; all game types)
+    const firstGame = new Map();  // espn -> Map team -> first game index
+    for (let i = 0; i < A.length; i += APP_W) {
+      const e = D.espn[A[i + 1]], t = A[i + 2], g = A[i];
+      if (!firstGame.has(e)) firstGame.set(e, new Map());
+      const m = firstGame.get(e);
+      if (!m.has(t) || g < m.get(t)) m.set(t, g);
+    }
+    D.teamsOf = new Map([...firstGame].map(([e, m]) => [e, [...m].sort((a, b) => a[1] - b[1]).map(x => x[0])]));
+    // Current rosters (ESPN, refreshed every build). Fallback for a team ESPN didn't return: players whose
+    // latest game was for that team.
+    D.current = {};
+    for (const [t, idx] of Object.entries(D.rosters || {})) D.current[t] = new Set(idx.map(i => D.espn[i]));
+    D.players.forEach(p => { if (!D.rosters?.[p[4]]) (D.current[p[4]] ||= new Set()).add(p[0]); });
+    D.teamNow = e => D.players[D.byEspn.get(e)]?.[4];
     return D;
   }
 
@@ -302,6 +317,7 @@
     const out = new Set();
     const A = D.apps;
     for (let i = 0; i < A.length; i += APP_W) if (A[i] === last && A[i + 2] === team && A[i + 3]) out.add(D.espn[A[i + 1]]);
+    for (const e of out) if (!D.current[team]?.has(e)) out.delete(e);  // traded away since
     return out;
   }
 
@@ -333,6 +349,15 @@
     const d = new Date(date + "T12:00:00Z");
     d.setUTCDate(d.getUTCDate() - 1);
     return d.toISOString().slice(0, 10);
+  }
+
+  /* "From XXX" for a player on `team`'s current roster who also played for another team this season
+     (trade / signing). XXX = the team he played for most recently before. */
+  function arrivedTag(D, e, team) {
+    if (!D.current[team]?.has(e)) return "";
+    const prior = (D.teamsOf.get(e) || []).filter(t => t !== team);
+    if (!prior.length) return "";
+    return ` <span class="tag new" title="Played for ${prior.map(t => esc(D.teams[t]?.abbr || "")).join(", ")} earlier this season">From ${esc(D.teams[prior.at(-1)]?.abbr || "")}</span>`;
   }
 
   function togglePick(picks, e, on) {
@@ -385,7 +410,7 @@
       // skipping anyone listed Out), and the head-to-head between the two likely jumpers.
       const likelyJumper = team => {
         const recent = new Set(lastN(D.teamGames[team] || [], 10));
-        const counts = jumperStats(D, (g, t) => t === team && recent.has(g));
+        const counts = jumperStats(D, (g, t, p) => t === team && recent.has(g) && D.current[team]?.has(D.espn[p]));
         const ok = [...counts.values()].filter(r => !(inj[r.espn] && /out/i.test(inj[r.espn].status)));
         ok.sort((a, b) => b.jumps - a.jumps);
         return ok[0] && ok[0].espn;
@@ -438,9 +463,9 @@
       }
       document.getElementById("tip-cards").innerHTML = cards[0] + h2h + cards[1];
 
-      // Players: everyone who has played for the team this season
+      // Players: the current roster (ESPN). Stats count only games for this team.
       for (const [side, team, opp] of [["away", away, home], ["home", home, away]]) {
-        const roster = new Set([...(D.roster[team] || [])].map(p => D.espn[p]));
+        const roster = new Set(D.current[team] || []);
         const stats = new Map();
         const teamTot = emptyTeam();
         for (const d of ctx) {
@@ -460,8 +485,9 @@
           // "Missed last game": on the roster this season but not in the team's previous game's box score
           const dnp = prev[side] >= 0 && !playedPrev[side].has(e)
             ? ` <span class="tag dnp" title="Did not play ${D.games[prev[side]][1]}">DNP last game</span>` : "";
-          return { name: nameCell(e, injuryBadge(inj[e]) + dnp), stats: s, cls: out ? "out" : "", out, pick: e };
-        }).filter(r => r.stats.gp > 0 || r.out);
+          const from = arrivedTag(D, e, team);
+          return { name: nameCell(e, injuryBadge(inj[e]) + from + (from ? "" : dnp)), stats: s, cls: out ? "out" : "", out, pick: e, from };
+        }).filter(r => r.stats.gp > 0 || r.out || r.from);
         const live = rows;  // Out players stay in MPG order, faded and badged
         const tm = D.teams[team];
         const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
@@ -502,13 +528,17 @@
       const set = new Set(games);
       const stats = playerStats(D, (g, t) => t === team && set.has(g));
       const teamTot = teamStats(D, team, games);
-      const rows = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({ name: nameCell(e), stats: s, pick: e }));
+      const cur = D.current[team] || new Set();
+      const rows = [...cur].map(e => [e, stats.get(e) || emptyStats()]).filter(([e, s]) => s.gp > 0 || arrivedTag(D, e, team))
+        .map(([e, s]) => ({ name: nameCell(e, arrivedTag(D, e, team)), stats: s, pick: e }));
+      const former = [...stats.entries()].filter(([e, s]) => s.gp > 0 && !cur.has(e)).map(([e, s]) => ({
+        name: nameCell(e, ` <span class="tag dnp">Now ${esc(D.teams[D.teamNow(e)]?.abbr || "elsewhere")}</span>`), stats: s, cls: "out former" }));
       const tm = D.teams[team];
       const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
       applyS5(rows, picks, teamRow);
       rows.unshift(teamRow);
       table(document.getElementById("players-team"), rows, {
-        cols: columns({ starters: true }), picks, onPick: (e, on) => { togglePick(picks, e, on); render(); } });
+        cols: columns({ starters: true }), tail: former, picks, onPick: (e, on) => { togglePick(picks, e, on); render(); } });
 
       const jumpers = jumperStats(D, (g, t) => t === team && set.has(g));
       document.getElementById("tip-cards").innerHTML = `<div class="tip-card"><div class="tc-head">${esc(tm.abbr)} tip-offs</div>

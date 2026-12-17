@@ -24,6 +24,17 @@ and opening-tip results. Rebuilt every morning from ESPN play-by-play.
 - Matchups: injured players stay in MPG order, faded and badged. **Back-to-back** marks a team that played the day
   before; **DNP last game** marks a player who wasn't in the team's previous box score.
 
+## Trades
+
+Current rosters come from ESPN's team roster pages, fetched on every build (4 times a day), so a trade shows up
+the same day, before the player has played for his new team.
+- Matchup pages list each team's current roster. New arrivals get a **From XXX** tag. A player's stats on a team
+  count only his games for that team (his role and the team's shots changed with the trade).
+- Team pages: current roster on top; players traded away are faded at the bottom with **Now XXX**.
+- Players tab: the team label and team filter use the current team. Each row covers all of his games, for every team.
+- Likely jumper and the pre-ticked starting five only use current players.
+- If ESPN's roster call fails for a team, its roster falls back to who played its most recent games.
+
 ## Filters (every page, remembered between pages)
 
 | Filter | Options |
