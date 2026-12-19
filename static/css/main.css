@@ -60,6 +60,8 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
 .stats th.sorted { color: var(--accent); }
 .stats th:hover { background: var(--surface-2); }
 .stats .name-col { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+/* Alternating rows (solid colour so the sticky name column matches) to track a player across the columns */
+.stats tbody tr:nth-child(even) td { background: #2A303A; }
 .stats tbody tr:hover td { background: var(--surface-hover); }
 .stats td.first, .stats th.first { background: rgba(242, 107, 29, .08); }
 /* Column blocks: a band over each group and a divider down its left edge */
