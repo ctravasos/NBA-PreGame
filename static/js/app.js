@@ -244,6 +244,10 @@
       r => (r.isTeam ? "" : tot ? r[k] : pct(r[k], firstDen(r))),
       r => (r.isTeam ? -1 : tot ? r[k] : firstDen(r) ? r[k] / firstDen(r) : -1),
       r => (r.isTeam ? "" : `${r[k]} of ${firstDen(r)} games`), "first"];
+    const mix = (lab, two, all) => {
+      const f = r => { const n = all(r); if (!n) return "–"; const x = Math.round(100 * two(r) / n); return `.${String(x).padStart(2, "0")}/.${String(100 - x).padStart(2, "0")}`.replace(".100/", "1.00/").replace("/.100", "/1.00"); };
+      return [lab, "2s / 3s", f, r => (all(r) ? two(r) / all(r) : -1), r => `${two(r)} 2s, ${all(r) - two(r)} 3s of ${all(r)}`];
+    };
     const g = (group, cols) => cols.map(c => { c[5] = c[5] || ""; c[6] = group; return c; });
     // Starting 5 Share: the ticked players' FG team share rescaled to add up to 100% (r.s5a / r.s5m, set by applyS5)
     const s5 = (lab, k, raw) => [lab, "of the 5", r => (r[k] === undefined ? "" : (100 * r[k]).toFixed(1) + "%"),
@@ -254,6 +258,8 @@
       ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A)]),
       ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
       ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
+      // 2s / 3s mix: share of attempts (and of makes) that were 2s vs 3s, e.g. ".60/.40" (the two always add to 1)
+      ...g("2s / 3s Mix", [mix("FGA", r => r.a2, A), mix("FGM", r => r.m2, M)]),
       ...g("Dunks", [cnt("DNK", r => r.dm), cnt("DNKA", r => r.da), rate("DNK%", r => r.dm, r => r.da)]),
       ...g("Games", [["GP", "", r => r.gp, r => r.gp],
         ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],

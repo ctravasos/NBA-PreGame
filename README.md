@@ -56,6 +56,7 @@ in the filter.
   Run `python run.py validate` to recheck.
 - **Opening tip**: the first jump ball of each game. The jumper on the team that gains possession gets the win.
 - **2 vs 3**: ESPN's `points_attempted` (same method as nba-shot-mix).
+- **2s / 3s Mix**: share of a player's attempts (FGA) and makes (FGM) that were 2s vs 3s, e.g. `.60/.40`.
 - **Dunks**: any shot whose play type contains "Dunk" (running, cutting, alley-oop, putback, tip, reverse...). DNK = made, DNKA = attempted.
 - **Team share** = the player's FGA (or FGM) ÷ his team's FGA (or FGM) in the games he played, within the possessions filter.
 - **Game kinds**: play-in and playoff games are labelled in ESPN's data. NBA Cup knockout games are filed as regular season,
