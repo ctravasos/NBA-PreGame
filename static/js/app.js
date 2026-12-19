@@ -230,15 +230,15 @@
     const firstDen = r => r.firstGames ?? r.gp;
     // Counts: per game, or totals over the filtered games ("Totals" view)
     const cnt = (lab, f) => tot
-      ? [lab, "total", r => f(r), r => f(r)]
-      : [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`];
-    const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`];
+      ? [lab, "total", r => f(r), r => f(r), null, "cnt"]
+      : [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`, "cnt"];
+    const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`, "pct"];
     // Team share: % of the team's FGA/FGM in his games, or in Totals view the counts "his/team's"
     const shareOf = (lab, f, t) => tot
       ? [lab, "his / team", r => (r.ta === undefined ? "" : `${f(r)}/${r[t]}`), r => (r.ta === undefined ? -1 : f(r)),
-         r => (r.ta === undefined ? "" : pct(f(r), r[t]))]
+         r => (r.ta === undefined ? "" : pct(f(r), r[t])), "cnt"]
       : [lab, "of team", r => (r.ta === undefined ? "" : pct(f(r), r[t])),
-         r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`)];
+         r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`), "pct"];
     // Team's first: % of games played, or the number of games ("Totals" view). Blank on team rows.
     const first = (lab, sub, k) => [lab, sub,
       r => (r.isTeam ? "" : tot ? r[k] : pct(r[k], firstDen(r))),
@@ -258,7 +258,7 @@
     const g = (group, cols) => cols.map(c => { c[5] = c[5] || ""; c[6] = group; return c; });
     // Starting 5 Share: the ticked players' FG team share rescaled to add up to 100% (r.s5a / r.s5m, set by applyS5)
     const s5 = (lab, k, raw) => [lab, "of the 5", r => (r[k] === undefined ? "" : (100 * r[k]).toFixed(1) + "%"),
-      r => r[k] ?? -1, r => (r[k] === undefined || r.isTeam ? "" : `FG team share ${pct(raw(r), raw === A ? r.ta : r.tm)}`)];
+      r => r[k] ?? -1, r => (r[k] === undefined || r.isTeam ? "" : `FG team share ${pct(raw(r), raw === A ? r.ta : r.tm)}`), "pct"];
     return [
       ...(starters ? g("Starting 5 Share", [s5("FGA", "s5a", A), s5("FGM", "s5m", M)]) : []),
       ...(share ? g("FG Team Share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
@@ -267,7 +267,7 @@
       ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3), delta(r => r.m3, r => r.a3)]),
       // 2s / 3s mix: share of attempts (and of makes) that were 2s vs 3s, e.g. ".60/.40" (the two always add to 1)
       ...g("2s / 3s Mix", [mix("FGA", r => r.a2, A), mix("FGM", r => r.m2, M)]),
-      ...g("Dunks", [cnt("DNK", r => r.dm), cnt("DNKA", r => r.da), rate("DNK%", r => r.dm, r => r.da)]),
+      ...g("Dunks", [cnt("DNK", r => r.dm)]),  // made dunks only
       ...g("Games", [["GP", "", r => r.gp, r => r.gp],
         ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
                   // Total minutes, but ranked by minutes per game so Totals keeps the Per Game order

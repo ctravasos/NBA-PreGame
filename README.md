@@ -59,7 +59,7 @@ in the filter.
 - **Δ vs season** (after FG%, 2P%, 3P%): the selected window's % minus the full season's, in percentage points,
   with the same possessions filter. Always 0.0 on Season.
 - **2s / 3s Mix**: share of a player's attempts (FGA) and makes (FGM) that were 2s vs 3s, e.g. `.60/.40`.
-- **Dunks**: any shot whose play type contains "Dunk" (running, cutting, alley-oop, putback, tip, reverse...). DNK = made, DNKA = attempted.
+- **Dunks**: any shot whose play type contains "Dunk" (running, cutting, alley-oop, putback, tip, reverse...). DNK = dunks made.
 - **Team share** = the player's FGA (or FGM) ÷ his team's FGA (or FGM) in the games he played, within the possessions filter.
 - **Game kinds**: play-in and playoff games are labelled in ESPN's data. NBA Cup knockout games are filed as regular season,
   so they're identified from the scoreboard's game notes (saved in `data/processed/cup_YYYY.json` once the final is played).
