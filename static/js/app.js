@@ -260,6 +260,12 @@
     const s5 = (lab, k, raw) => [lab, "of the 5", r => (r[k] === undefined ? "" : (100 * r[k]).toFixed(1) + "%"),
       r => r[k] ?? -1, r => (r[k] === undefined || r.isTeam ? "" : `FG team share ${pct(raw(r), raw === A ? r.ta : r.tm)}`), "pct"];
     return [
+      ...g("Games", [["GP", "", r => r.gp, r => r.gp],
+        ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
+                  // Total minutes, but ranked by minutes per game so Totals keeps the Per Game order
+                  tot ? ["MIN", "total", r => (r.isTeam ? "" : r.min), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]
+                      : ["MPG", "", r => (r.isTeam ? "" : per(r.min, r.gp)), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]] : []),
+        tot ? ["PTS", "total", r => r.pts, r => r.pts] : ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
       ...(starters ? g("Starting 5 Share", [s5("FGA", "s5a", A), s5("FGM", "s5m", M)]) : []),
       ...(share ? g("FG Team Share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
       ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A), delta(M, A)]),
@@ -268,12 +274,6 @@
       // 2s / 3s mix: share of attempts (and of makes) that were 2s vs 3s, e.g. ".60/.40" (the two always add to 1)
       ...g("2s / 3s Mix", [mix("FGA", r => r.a2, A), mix("FGM", r => r.m2, M)]),
       ...g("Dunks", [cnt("DNK", r => r.dm)]),  // made dunks only
-      ...g("Games", [["GP", "", r => r.gp, r => r.gp],
-        ...(gs ? [["GS", "", r => r.gs ?? "", r => r.gs ?? 0],
-                  // Total minutes, but ranked by minutes per game so Totals keeps the Per Game order
-                  tot ? ["MIN", "total", r => (r.isTeam ? "" : r.min), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]
-                      : ["MPG", "", r => (r.isTeam ? "" : per(r.min, r.gp)), r => (r.gp && !r.isTeam ? r.min / r.gp : -1)]] : []),
-        tot ? ["PTS", "total", r => r.pts, r => r.pts] : ["PPG", "", r => per(r.pts, r.gp), r => (r.gp ? r.pts / r.gp : -1)]]),
       ...(!firsts ? [] : g("Team's first", [first("Shot", "attempted", "fa"), first("Basket", "made", "fm"),
                                             first("3", "attempted", "f3a"), first("3", "made", "f3m")])),
     ];
