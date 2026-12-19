@@ -4,7 +4,7 @@
 
 NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats
 per player and team: 2s and 3s attempted and made, FG% / 2P% / 3P%, dunks, FG team share, the starting five's share of shots,
-and opening-tip results. Rebuilt every 2 hours from ESPN play-by-play.
+and opening-tip results. Rebuilt once a day at 6 AM ET from ESPN play-by-play.
 
 ## Tabs
 
@@ -26,7 +26,7 @@ and opening-tip results. Rebuilt every 2 hours from ESPN play-by-play.
 
 ## Trades
 
-Current rosters come from ESPN's team roster pages, fetched on every build (4 times a day), so a trade shows up
+Current rosters come from ESPN's team roster pages, fetched on every build (daily, 6 AM ET), so a trade shows up
 the same day, before the player has played for his new team.
 - Matchup pages list each team's current roster. New arrivals get a **From XXX** tag. A player's stats on a team
   count only his games for that team (his role and the team's shots changed with the trade).

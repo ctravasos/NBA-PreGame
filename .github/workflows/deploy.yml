@@ -3,9 +3,9 @@ name: Build and deploy
 
 on:
   schedule:
-    # Every 2 hours, off the top of the hour. GitHub starts scheduled jobs late (often 1-3 hours) and
-    # sometimes skips them, so frequent runs keep scores, injuries and rosters fresh anyway.
-    - cron: "17 */2 * * *"
+    # Once a day at 6:00 AM Eastern Standard Time (11:00 UTC; 7:00 AM during daylight saving time).
+    # GitHub can start scheduled jobs late. Use "Run workflow" in the Actions tab for an extra rebuild.
+    - cron: "0 11 * * *"
   workflow_dispatch:       # "Run workflow" button for manual rebuilds
   push:
     branches: [main]
