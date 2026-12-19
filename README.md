@@ -4,7 +4,7 @@
 
 NBA and WNBA (switch in the nav; WNBA pages live under `/wnba/`). A static site with a few pregame shooting stats
 per player and team: 2s and 3s attempted and made, FG% / 2P% / 3P%, dunks, FG team share, the starting five's share of shots,
-and opening-tip results. Rebuilt every morning from ESPN play-by-play.
+and opening-tip results. Rebuilt every 2 hours from ESPN play-by-play.
 
 ## Tabs
 

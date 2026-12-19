@@ -644,7 +644,8 @@
     });
     // Today page: mark the visitor's actual date (the build may run hours earlier)
     const t = new Date(), iso = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    document.querySelectorAll(".day").forEach(s => s.classList.toggle("is-today", s.dataset.date === iso));
+    // Hide days already over for the visitor (if the last build ran yesterday, its "today" is now yesterday)
+    document.querySelectorAll(".day").forEach(s => { s.classList.toggle("is-today", s.dataset.date === iso); s.hidden = s.dataset.date < iso; });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
