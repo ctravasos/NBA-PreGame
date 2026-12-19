@@ -148,3 +148,8 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
 .tag.b2b { background: #8e44ad; color: #fff; margin-left: 10px; font-size: 11px; padding: 2px 7px; }
 .tag.dnp { background: transparent; color: var(--text-2); border: 1px solid var(--border); }
 .tag.new { background: #1f7a5a; color: #fff; }
+
+/* Δ vs season */
+.stats .up { color: #3fb27f; font-weight: 700; }
+.stats .down { color: #e0605b; font-weight: 700; }
+.stats .d0 { color: var(--text-2); }

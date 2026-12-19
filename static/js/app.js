@@ -244,6 +244,13 @@
       r => (r.isTeam ? "" : tot ? r[k] : pct(r[k], firstDen(r))),
       r => (r.isTeam ? -1 : tot ? r[k] : firstDen(r) ? r[k] / firstDen(r) : -1),
       r => (r.isTeam ? "" : `${r[k]} of ${firstDen(r)} games`), "first"];
+    // Δ vs season: this window's % minus the full season's %, in points (blank without a baseline / attempts)
+    const delta = (m, a) => {
+      const v = r => (r.base && a(r) && a(r.base) ? 100 * (m(r) / a(r) - m(r.base) / a(r.base)) : null);
+      return ["Δ", "vs season", r => { const x = v(r); if (x === null) return ""; const t = x.toFixed(1);
+        return t === "0.0" || t === "-0.0" ? `<span class="d0">0.0</span>` : `<span class="${x > 0 ? "up" : "down"}">${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}</span>`; },
+        r => v(r) ?? -999, r => (r.base && a(r.base) ? `Season ${pct(m(r.base), a(r.base))}` : "")];
+    };
     const mix = (lab, two, all) => {
       const f = r => { const n = all(r); if (!n) return "–"; const x = Math.round(100 * two(r) / n); return `.${String(x).padStart(2, "0")}/.${String(100 - x).padStart(2, "0")}`.replace(".100/", "1.00/").replace("/.100", "/1.00"); };
       return [lab, "2s / 3s", f, r => (all(r) ? two(r) / all(r) : -1), r => `${two(r)} 2s, ${all(r) - two(r)} 3s of ${all(r)}`];
@@ -255,9 +262,9 @@
     return [
       ...(starters ? g("Starting 5 Share", [s5("FGA", "s5a", A), s5("FGM", "s5m", M)]) : []),
       ...(share ? g("FG Team Share", [shareOf("FGA", A, "ta"), shareOf("FGM", M, "tm")]) : []),
-      ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A)]),
-      ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2)]),
-      ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3)]),
+      ...g("Field goals", [cnt("FGA", A), cnt("FGM", M), rate("FG%", M, A), delta(M, A)]),
+      ...g("2-pointers", [cnt("2PA", r => r.a2), cnt("2PM", r => r.m2), rate("2P%", r => r.m2, r => r.a2), delta(r => r.m2, r => r.a2)]),
+      ...g("3-pointers", [cnt("3PA", r => r.a3), cnt("3PM", r => r.m3), rate("3P%", r => r.m3, r => r.a3), delta(r => r.m3, r => r.a3)]),
       // 2s / 3s mix: share of attempts (and of makes) that were 2s vs 3s, e.g. ".60/.40" (the two always add to 1)
       ...g("2s / 3s Mix", [mix("FGA", r => r.a2, A), mix("FGM", r => r.m2, M)]),
       ...g("Dunks", [cnt("DNK", r => r.dm), cnt("DNKA", r => r.da), rate("DNK%", r => r.dm, r => r.da)]),
@@ -485,8 +492,9 @@
             teamStats(d, team, [...set], teamTot);
           }
         }
+        const base = playerStats(D, (g, t) => t === team), teamBase = teamStats(D, team, D.teamGames[team] || []);
         const rows = [...roster].map(e => {
-          const s = stats.get(e) || emptyStats();
+          const s = { ...(stats.get(e) || emptyStats()), base: base.get(e) };
           const out = inj[e] && /out/i.test(inj[e].status);
           // "Missed last game": on the roster this season but not in the team's previous game's box score
           const dnp = prev[side] >= 0 && !playedPrev[side].has(e)
@@ -496,7 +504,7 @@
         }).filter(r => r.stats.gp > 0 || r.out || r.from);
         const live = rows;  // Out players stay in MPG order, faded and badged
         const tm = D.teams[team];
-        const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
+        const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true, base: teamBase } };
         applyS5(rows, picks[side], teamRow);
         live.unshift(teamRow);
         table(document.getElementById(`players-${side}`), live, {
@@ -513,7 +521,7 @@
     const render = () => {
       const rows = Object.keys(D.teams).map(Number).filter(t => D.teamGames[t]).map(t => {
         const s = teamStats(D, t, lastN(D.teamGames[t], num(F.games)));
-        return { name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...s, gs: "" } };
+        return { name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...s, gs: "", base: teamStats(D, t, D.teamGames[t]) } };
       });
       const cols = columns({ share: false, gs: false, firsts: false });
       cols.push(F.view === "total"
@@ -534,13 +542,14 @@
       const set = new Set(games);
       const stats = playerStats(D, (g, t) => t === team && set.has(g));
       const teamTot = teamStats(D, team, games);
+      const base = playerStats(D, (g, t) => t === team), teamBase = teamStats(D, team, D.teamGames[team] || []);
       const cur = D.current[team] || new Set();
       const rows = [...cur].map(e => [e, stats.get(e) || emptyStats()]).filter(([e, s]) => s.gp > 0 || arrivedTag(D, e, team))
-        .map(([e, s]) => ({ name: nameCell(e, arrivedTag(D, e, team)), stats: s, pick: e }));
+        .map(([e, s]) => ({ name: nameCell(e, arrivedTag(D, e, team)), stats: { ...s, base: base.get(e) }, pick: e }));
       const former = [...stats.entries()].filter(([e, s]) => s.gp > 0 && !cur.has(e)).map(([e, s]) => ({
-        name: nameCell(e, ` <span class="tag dnp">Now ${esc(D.teams[D.teamNow(e)]?.abbr || "elsewhere")}</span>`), stats: s, cls: "out former" }));
+        name: nameCell(e, ` <span class="tag dnp">Now ${esc(D.teams[D.teamNow(e)]?.abbr || "elsewhere")}</span>`), stats: { ...s, base: base.get(e) }, cls: "out former" }));
       const tm = D.teams[team];
-      const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true } };
+      const teamRow = { pin: true, cls: "team-row", name: `<img class="logo" src="${esc(tm.logo)}" alt=""><span class="pn">${esc(tm.abbr)} team</span>`, stats: { ...teamTot, gs: "", isTeam: true, base: teamBase } };
       applyS5(rows, picks, teamRow);
       rows.unshift(teamRow);
       table(document.getElementById("players-team"), rows, {
@@ -574,7 +583,7 @@
     const render = () => {
       // Teams that played in the set
       const trows = Object.keys(D.teamGames).map(Number).map(t => ({
-        name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...teamStats(D, t, lastN(D.teamGames[t], num(F.games))), gs: "" } }));
+        name: teamCell(D, t), sortName: D.teams[t].name, stats: { ...teamStats(D, t, lastN(D.teamGames[t], num(F.games))), gs: "", base: teamStats(D, t, D.teamGames[t]) } }));
       const cols = columns({ share: false, gs: false, firsts: false });
       table(document.getElementById("teams-table"), trows, { cols, nameLabel: "Team", sortBy: "name" });
       // Players: each player's last N games in the set
@@ -582,8 +591,9 @@
       const recent = new Map();
       for (const [p, gs] of D.playerGames) recent.set(p, new Set(lastN(gs, n)));
       const stats = playerStats(D, (g, t, p) => recent.get(p)?.has(g) && (!team || t === team));
+      const base = playerStats(D, (g, t) => !team || t === team);
       const prow = [...stats.entries()].filter(([, s]) => s.gp > 0).map(([e, s]) => ({
-        name: nameCell(e, ` <span class="pos">${esc(D.teams[D.players[D.byEspn.get(e)][4]]?.abbr || "")}</span>`), stats: s }));
+        name: nameCell(e, ` <span class="pos">${esc(D.teams[D.players[D.byEspn.get(e)][4]]?.abbr || "")}</span>`), stats: { ...s, base: base.get(e) } }));
       table(document.getElementById("players-all"), prow);
       jumperTable(D, document.getElementById("jumpers-table"),
         [...jumperStats(D, (g, t) => !team || t === team).values()]);
@@ -620,12 +630,13 @@
       const recent = new Map();  // player index -> Set of his last N games
       for (const [p, gs] of D.playerGames) recent.set(p, new Set(lastN(gs, n)));
       const stats = playerStats(D, (g, t, p) => recent.get(p)?.has(g));
+      const base = playerStats(D, () => true);
       const q = search.value.trim().toLowerCase(), team = +sel.value;
       const need = Math.min(+minGp.value || 1, n === "season" ? Infinity : n);
       const rows = [...stats.entries()].filter(([e, s]) => {
         const p = D.players[D.byEspn.get(e)];
         return s.gp >= need && (!q || p[1].toLowerCase().includes(q)) && (!team || p[4] === team);
-      }).map(([e, s]) => ({ name: nameCell(e, ` <span class="pos">${esc(D.teams[D.players[D.byEspn.get(e)][4]]?.abbr || "")}</span>`), stats: s }));
+      }).map(([e, s]) => ({ name: nameCell(e, ` <span class="pos">${esc(D.teams[D.players[D.byEspn.get(e)][4]]?.abbr || "")}</span>`), stats: { ...s, base: base.get(e) } }));
       table(document.getElementById("players-all"), rows);
 
       // Tip-offs: each jumper's last N jumps
