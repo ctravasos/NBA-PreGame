@@ -16,7 +16,8 @@
 <div class="tip-cards" id="tip-cards"></div>
 
 <p class="hint">Tick up to 5 players as the starting five (pre-ticked: the starters from the team's previous game).
-  <b>Starting 5 Share</b> rescales their FG team share so the five add up to 100%.</p>
+  <b>Starting 5 Share</b> rescales their FG team share so the five add up to 100%.
+  <span class="diluted-key">Orange shares</span> = he started only some of his games (e.g. 4/9 GS), so the share reads low from bench games, not from low usage.</p>
 {% for side in ('away', 'home') %}
 {% set t = g[side] %}
 <h2 class="team-h"><img src="{{ t.logo }}" alt="" />{{ t.name }}<span class="b2b-slot" id="b2b-{{ side }}"></span></h2>

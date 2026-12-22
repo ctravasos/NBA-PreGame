@@ -20,7 +20,11 @@ and opening-tip results. Rebuilt once a day at 6 AM ET from ESPN play-by-play.
 ## Matchup and team pages
 
 - **Starting 5**: tick up to 5 players. The 5 who started the team's previous game come pre-ticked. **Starting 5 Share** rescales the ticked players' FG team share so the five add up to 100%,
-  keeping them in proportion to each other.
+  keeping them in proportion to each other. A share shown in **orange with "x/y GS"** means the player started only
+  some of his games. In the games he came off the bench he wasn't on the floor for the early possessions (or played
+  fewer minutes), so the share reads low from playing time, not from low usage. FG Team Share flags only players who
+  split starting and bench roles.
+- **Tip-off jumper**: defaults to whoever jumped for the team in its previous game; change it with the dropdown.
 - Matchups: injured players stay in MPG order, faded and badged. **Back-to-back** marks a team that played the day
   before; **DNP last game** marks a player who wasn't in the team's previous box score.
 
