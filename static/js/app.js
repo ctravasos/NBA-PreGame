@@ -234,21 +234,19 @@
       : [lab, "per game", r => per(f(r), r.gp), r => (r.gp ? f(r) / r.gp : -1), r => `${f(r)} total`, "cnt"];
     const rate = (lab, m, a) => [lab, "", r => pct(m(r), a(r)), r => (a(r) ? m(r) / a(r) : -1), r => `${m(r)}/${a(r)}`, "pct"];
     // Team share: % of the team's FGA/FGM in his games, or in Totals view the counts "his/team's"
-    // Diluted-share flag: he came off the bench in some of his games, so his share includes possessions he
-    // wasn't on the floor for (early possessions: games he didn't start; full game: fewer minutes). Reads low,
-    // but isn't the same as low usage.
-    // mixedOnly: FG Team Share flags only split roles (some starts, some bench); pure bench players are left alone
-    const dil = (r, v, mixedOnly = false) => {
-      if (r.isTeam || !r.gp || r.gs === undefined || r.gs >= r.gp || v === "" || (mixedOnly && !r.gs)) return v;
-      const why = F.poss === "all"
+    // Starts tag on Starting 5 Share cells: "x/y GS" for every ticked player.
+    // If he didn't start all his games the share reads low from bench games, not low usage; the hover says so.
+    const dil = (r, v) => {
+      if (r.isTeam || !r.gp || r.gs === undefined || v === "") return v;
+      const why = r.gs >= r.gp ? `Started all ${r.gp} games` : F.poss === "all"
         ? `Started ${r.gs} of ${r.gp} games: in the ${r.gp - r.gs} he came off the bench he played fewer minutes, so this share reads low. Not the same as low usage.`
         : `Started ${r.gs} of ${r.gp} games: in the ${r.gp - r.gs} he came off the bench he usually wasn't on the floor for these possessions, so this share reads low. Not the same as low usage.`;
-      return `<span class="diluted" title="${esc(why)}">${v}<sup>${r.gs}/${r.gp} GS</sup></span>`;
+      return `<span class="gs-tag" title="${esc(why)}">${v}<sup>${r.gs}/${r.gp} GS</sup></span>`;
     };
     const shareOf = (lab, f, t) => tot
       ? [lab, "his / team", r => (r.ta === undefined ? "" : `${f(r)}/${r[t]}`), r => (r.ta === undefined ? -1 : f(r)),
          r => (r.ta === undefined ? "" : pct(f(r), r[t])), "cnt"]
-      : [lab, "of team", r => (r.ta === undefined ? "" : dil(r, pct(f(r), r[t]), true)),
+      : [lab, "of team", r => (r.ta === undefined ? "" : pct(f(r), r[t])),
          r => (r[t] ? f(r) / r[t] : -1), r => (r.ta === undefined ? "" : `${f(r)} of ${r[t]}`), "pct"];
     // Team's first: % of games played, or the number of games ("Totals" view). Blank on team rows.
     const first = (lab, sub, k) => [lab, sub,
