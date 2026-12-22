@@ -415,22 +415,47 @@
       }
     }
     const picks = { away: defaultStarters(D, away), home: defaultStarters(D, home) };
+    const jumperPick = { away: null, home: null };  // dropdown choice; null = likely jumper
 
     const render = async () => {
       const ctx = [D];  // this season only
 
       // Tip-off: each team's record in the window, its likely jumper (most jumps in its last 10 games,
       // skipping anyone listed Out), and the head-to-head between the two likely jumpers.
+      // Default jumper = whoever jumped for the team in its previous game (like the pre-ticked starting five).
+      // If that game has no recorded tip, the latest game that does; if he's left the team, most tips in the last 10.
       const likelyJumper = team => {
-        const recent = new Set(lastN(D.teamGames[team] || [], 10));
-        const counts = jumperStats(D, (g, t, p) => t === team && recent.has(g) && D.current[team]?.has(D.espn[p]));
-        const ok = [...counts.values()].filter(r => !(inj[r.espn] && /out/i.test(inj[r.espn].status)));
-        ok.sort((a, b) => b.jumps - a.jumps);
-        return ok[0] && ok[0].espn;
+        const games = D.teamGames[team] || [];
+        const T = D.tips;
+        for (let k = games.length - 1; k >= 0; k--) {
+          for (let i = 0; i < T.length; i += TIP_W) {
+            if (T[i] !== games[k]) continue;
+            const p = T[i + 2] === team ? T[i + 1] : T[i + 4] === team ? T[i + 3] : -1;
+            if (p >= 0 && D.current[team]?.has(D.espn[p])) return D.espn[p];
+          }
+        }
+        const recent = new Set(lastN(games, 10));
+        const counts = [...jumperStats(D, (g, t, p) => t === team && recent.has(g) && D.current[team]?.has(D.espn[p])).values()];
+        counts.sort((a, b) => b.jumps - a.jumps || (b.log.at(-1)?.g ?? -1) - (a.log.at(-1)?.g ?? -1));
+        return counts[0] && counts[0].espn;
       };
-      const ja = likelyJumper(away), jh = likelyJumper(home);
+      const likely = { away: likelyJumper(away), home: likelyJumper(home) };
+      const ja = jumperPick.away ?? likely.away, jh = jumperPick.home ?? likely.home;
+      // Season opening-tip record per player (any team), for the dropdown labels
+      const seasonTips = jumperStats(D, () => true);
+      const jumperSelect = (side, team, je) => {
+        const roster = [...(D.current[team] || [])];
+        const rec = e => seasonTips.get(e);
+        roster.sort((a, b) => (rec(b)?.jumps || 0) - (rec(a)?.jumps || 0) || playerInfo(a)[1].localeCompare(playerInfo(b)[1]));
+        const opt = e => {
+          const r = rec(e), out = inj[e] && /out/i.test(inj[e].status);
+          const lab = `${playerInfo(e)[1]}${r ? ` (${r.wins}/${r.jumps})` : ""}${e === likely[side] ? " · last game" : ""}${out ? " · OUT" : ""}`;
+          return `<option value="${e}" ${e === je ? "selected" : ""}>${esc(lab)}</option>`;
+        };
+        return `<select class="jumper-select" data-side="${side}">${je ? "" : `<option value="">Pick a jumper</option>`}${roster.map(opt).join("")}</select>`;
+      };
       const cards = [];
-      for (const [team, opp, je, label] of [[away, home, ja, "away"], [home, away, jh, "home"]]) {
+      for (const [team, opp, je, side] of [[away, home, ja, "away"], [home, away, jh, "home"]]) {
         let tot = emptyTeam();
         let jr = null;
         for (const d of ctx) {
@@ -447,8 +472,9 @@
         const tm = D.teams[team];
         cards.push(`<div class="tip-card"><div class="tc-head"><img class="logo" src="${esc(tm.logo)}" alt="">${esc(tm.abbr)}</div>
           <div class="tc-big">${pct(tot.tipWins, tot.tips)}</div><div class="muted">team tips won · ${tot.tipWins} of ${tot.tips}</div>
-          ${je ? `<div class="tc-row"><span>Likely jumper</span><b>${esc(playerInfo(je)[1])}</b>${injuryBadge(inj[je])}</div>
-          <div class="tc-row"><span>His record</span><span>${jr ? `${jr.wins}/${jr.jumps} · ${pct(jr.wins, jr.jumps)}` : "no jumps in filter"}</span></div>
+          <div class="tc-row"><span>${je && je !== likely[side] ? "Jumper (picked)" : "Jumper (last game)"}</span>${jumperSelect(side, team, je)}</div>
+          ${je ? `${inj[je] ? `<div class="tc-row"><span>Status</span>${injuryBadge(inj[je])}</div>` : ""}
+          <div class="tc-row"><span>His record</span><span>${jr ? `${jr.wins}/${jr.jumps} · ${pct(jr.wins, jr.jumps)}` : (seasonTips.get(je) ? "no jumps in filter" : "no opening tips this season")}</span></div>
           ${jr ? `<div class="tc-row"><span>Last 5</span><span class="streak">${jr.log.slice(-5).map(x =>
             `<i class="${x.w ? "w" : "l"}" title="${x.date} vs ${esc(playerInfo(x.vs)[1])}">${x.w ? "W" : "L"}</i>`).join("")}</span></div>` : ""}` : ""}
           <div class="tc-row"><span>Scored first</span><span>${pct(tot.fm, tot.firstGames)} <span class="muted">(${tot.fm}/${tot.firstGames})</span></span></div>
@@ -474,7 +500,13 @@
           <div class="muted">${esc(playerInfo(ja)[1])} vs ${esc(playerInfo(jh)[1])}${n ? "" : ": never jumped against each other"}</div>
           <div class="muted small">This season</div></div>`;
       }
-      document.getElementById("tip-cards").innerHTML = cards[0] + h2h + cards[1];
+      const tipEl = document.getElementById("tip-cards");
+      tipEl.innerHTML = cards[0] + h2h + cards[1];
+      tipEl.querySelectorAll(".jumper-select").forEach(sel => sel.onchange = () => {
+        const v = +sel.value || null;
+        jumperPick[sel.dataset.side] = v === likely[sel.dataset.side] ? null : v;
+        render();
+      });
 
       // Players: the current roster (ESPN). Stats count only games for this team.
       for (const [side, team, opp] of [["away", away, home], ["home", home, away]]) {

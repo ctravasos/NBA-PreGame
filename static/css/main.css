@@ -162,3 +162,7 @@ table.stats { border-collapse: collapse; width: 100%; font-variant-numeric: tabu
 /* Percentages bold; per-game counts smaller and quieter */
 .stats td.pct { font-weight: 700; }
 .stats td.cnt { font-size: 12px; color: var(--text-2); }
+
+/* Tip-off jumper picker */
+.jumper-select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+  padding: 3px 6px; font: 600 13px Arial, sans-serif; max-width: 62%; }
